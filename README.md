@@ -21,6 +21,7 @@ The address is `https://<owner>.github.io/<repository>/`.
 
 - Free drive with NPC traffic that obeys working traffic lights and road signs; day, evening, night and morning light.
 - 17 race events all over the map. Choose laps (1 to 30), opponents (0 to 11), easy, medium or hard, traffic and time of day.
+- Play with friends: up to 8 people in a private room share the map, the traffic and the races, including computer opponents. Friends' cars pass through each other. It needs a small free room server, see `server/README.md`; with `npm start` it works on your home network straight away.
 - Race creator: open Map, Race creator, and click roads. Drag a checkpoint to move it, right-click to delete it, click the red line to insert one. Courses are saved in the browser and can be shared as a code.
 - Rotating minimap with GPS route and turn instructions. Click the map or search for a street, village or shop to set a destination.
 - 16 cars, including the 2011 Chevrolet Cruze and three Formula cars. Every car has its own colour, finish, wheel colour and licence plate.

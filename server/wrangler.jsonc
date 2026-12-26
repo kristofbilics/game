@@ -1,0 +1,9 @@
+{
+  "name": "savaria-rooms",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  // the web page that may use this server; add more with commas
+  "vars": { "ORIGINS": "https://kristofbilics.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "DriveRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DriveRoom"] }]
+}

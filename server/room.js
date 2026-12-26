@@ -1,0 +1,34 @@
+// One multiplayer room: who is in it, who runs the race, and passing messages on. Knows nothing about the transport,
+// so the same code runs on Cloudflare (worker.js) and on your own computer (../server.mjs).
+// Car states start with '[' and are passed on unread, with the sender's number in front. Everything else is a small JSON message.
+export const MAX=8;const clean=(s,n)=>String(s??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,n);
+const car=c=>{const o={id:clean(c?.id,12)};for(const k of['color','accent','rim'])if(/^#[0-9a-f]{6}$/i.test(c?.[k]))o[k]=c[k];o.finish=c?.finish==='matte'?'matte':'gloss';o.plate=clean(c?.plate,9);o.plateStyle=['eu','green','old'].includes(c?.plateStyle)?c.plateStyle:'eu';return o;};
+export class Room{
+  constructor(now=()=>Date.now()){this.now=now;this.P=new Map();this.n=0;this.race=null;} // P: connection -> player
+  all(m,not){const s=typeof m==='string'?m:JSON.stringify(m);for(const c of this.P.keys())if(c!==not)c.send(s);}
+  list(){return[...this.P.values()].map(p=>({id:p.id,name:p.name,car:p.car,race:p.race,away:p.away}));}
+  // host starts races, the runner's browser drives the computer opponents; both move on when that player leaves or hides the game
+  roles(){const L=[...this.P.values()],f=a=>(a.find(p=>!p.away)||a[0])?.id??0;return{host:L.some(p=>p.id===this.host)?this.host:this.host=L[0]?.id??0,runner:f(L.filter(p=>p.race))};}
+  news(){this.all({t:'room',players:this.list(),...this.roles()});}
+  // returns an error text when the player cannot come in
+  join(c,q){if(this.P.size>=MAX)return'full';if(!q.make&&!this.P.size)return'none';const p={id:++this.n,name:clean(q.name,16)||'Driver '+this.n,car:car(q.car),race:0,away:false,q:0,qt:this.now(),seen:this.now()};this.P.set(c,p);c.send(JSON.stringify({t:'hi',id:p.id,now:this.now()}));this.news();return null;}
+  leave(c){if(!this.P.delete(c))return;this.news();this.check();}
+  // false: this connection misbehaves and should be closed
+  message(c,s){const p=this.P.get(c),now=this.now();if(!p||typeof s!=='string'||s.length>24000)return false;p.seen=now;if(now-p.qt>2000){p.q=0;p.qt=now;}if(++p.q>120)return false;
+    if(s[0]==='['){if(s.length<9000)this.all(p.id+s,c);return true;}
+    let m;try{m=JSON.parse(s);}catch{return false;}if(!m||typeof m!=='object')return false;
+    switch(m.t){
+      case'ping':c.send(JSON.stringify({t:'pong',c:+m.c||0,now}));break;
+      case'car':p.car=car(m.car);this.news();break;
+      case'away':p.away=!!m.v;this.news();break;
+      case'to':for(const[d,q]of this.P)if(q.id===m.id){d.send(JSON.stringify({t:'to',from:p.id,d:m.d}));break;}break;
+      case'race':{if(p.id!==this.roles().host||!m.ev||!Array.isArray(m.ev.pts)||m.ev.pts.length>200)break;const id=(this.race?.id||0)+1,L=[...this.P.values()].filter(q=>!q.away);this.race={id,ready:new Set(),wait:new Set(L.map(q=>q.id)),t:now,go:0};for(const q of this.P.values())q.race=L.includes(q)?id:0;this.all({t:'race',id,ev:m.ev,o:m.o,ai:m.ai,grid:L.map(q=>q.id).sort(()=>Math.random()-.5)});this.news();break;}
+      case'ready':if(this.race&&m.id===this.race.id){this.race.ready.add(p.id);this.check();}break;
+      case'fin':if(p.race&&p.race===m.id&&Number.isFinite(m.time))this.all({t:'fin',id:p.id,race:p.race,time:m.time},c);break;
+      case'out':if(p.race&&p.race===m.id){p.race=0;this.news();this.check();}break;
+    }return true;}
+  // everyone on the grid has loaded (or 20 s have passed): one start time for all
+  check(){const R=this.race;if(!R||R.go||!this.P.size)return;const L=[...this.P.values()].filter(p=>p.race===R.id);if(!L.length){R.go=1;return;}if(L.every(p=>R.ready.has(p.id))||this.now()-R.t>20000){R.go=this.now()+4200;this.all({t:'go',id:R.id,at:R.go});}}
+  // called every few seconds: late loaders, and connections that went silent
+  tick(){this.check();const now=this.now(),dead=[];for(const[c,p]of this.P)if(now-p.seen>75000)dead.push(c);return dead;}
+}
