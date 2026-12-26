@@ -40,5 +40,5 @@ export function decodeRoads(R){
   const N=R.meta.nodes,deg=new Uint32Array(N+1); for(let e=0;e<ne;e++){deg[R.a[e]+1]++;deg[R.b[e]+1]++;} for(let i=0;i<N;i++)deg[i+1]+=deg[i];
   const adj=new Uint32Array(ne*2),f=deg.slice(); for(let e=0;e<ne;e++){adj[f[R.a[e]]++]=e;adj[f[R.b[e]]++]=e;}
   const nx=new Float32Array(N),nz=new Float32Array(N),ny=new Float32Array(N); for(let e=0;e<ne;e++){const p=R.off[e],q=R.off[e+1]-1; nx[R.a[e]]=X[p];nz[R.a[e]]=Z[p];ny[R.a[e]]=Y[p]; nx[R.b[e]]=X[q];nz[R.b[e]]=Z[q];ny[R.b[e]]=Y[q];}
-  return{ne,N,a:R.a,b:R.b,off:R.off,cls:R.cls,flags:R.flags,wid:R.wid,spd:R.spd,name:R.name,ref:R.ref,names:R.meta.names,X,Z,S,Y,U,len,adjOff:deg,adj,nx,nz,ny};
+  return{ne,N,lan:R.lan||new Uint8Array(ne),a:R.a,b:R.b,off:R.off,cls:R.cls,flags:R.flags,wid:R.wid,spd:R.spd,name:R.name,ref:R.ref,names:R.meta.names,X,Z,S,Y,U,len,adjOff:deg,adj,nx,nz,ny};
 }

@@ -61,7 +61,7 @@ float stripe(float d,float h,float w){return clamp((d+h)/w+.5,0.,1.)-clamp((d-h)
 float dashI(float x,float p,float n){return floor(x/p)*n+min(mod(x,p),n);}
 float dash(float s,float p,float n,float w){return (dashI(s+w*.5,p,n)-dashI(s-w*.5,p,n))/w;}`;
 export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,envMapIntensity:.6}); m.name='flat';
- return patch(m,{'#include <uv_vertex>':'#include <uv_vertex>\nvB=uvb; vI=info; vD=dim;','#include <project_vertex>':'#include <project_vertex>\n gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-(.0011+.0004*info.w)),1.); vW=(modelMatrix*vec4(position,1.)).xz;'},{
+ return patch(m,{'#include <uv_vertex>':'#include <uv_vertex>\nvB=uvb; vI=info; vD=dim;','#include <project_vertex>':'#include <project_vertex>\n gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-(.0011+.0004*mod(info.w,16.))),1.); vW=(modelMatrix*vec4(position,1.)).xz;'},{
  '#include <map_fragment>':`
  int kd=int(vI.x+.5),mk=int(vI.z+.5); float hw=vI.y/20.,u=vB.x,s=vB.y; vec2 w=vW; float px=max(length(fwidth(w)),.002); float nr=1.-smoothstep(.02,.2,px);
  vec4 a=texture2D(uNoise,w*.013),b=texture2D(uNoise,w*.11),c=texture2D(uNoise,w*1.3); vec3 col=vec3(.1); float gR=.93;
@@ -71,7 +71,8 @@ export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness
    if(kd==10){col=vec3(.23,.222,.205)*(.75+.5*b.r)*(1.+(c.b-.5)*.3*nr); float cu=abs(u)-hw; col=mix(col,vec3(.36,.35,.33),step(cu,.16)); col*=1.-.55*(1.-smoothstep(.0,.03+max(fwidth(u),.002),cu)); col*=1.-.25*nr*(1.-smoothstep(0.,.02+px,abs(fract(s*.5)-.5)*2.-.0)); }
    if(kd==1){} 
    if(kd==12&&hw<12.){ float wear=.72+.28*step(.28,b.b); vec3 wc=vec3(.62,.62,.6)*wear; float m=0.; float du=max(fwidth(u),.002),ds=max(fwidth(s),.002); bool open=vD.x>0.&&vD.y>0.;
-     if(open){ if((mk&1)==1){float per=(mk&64)==64?6.:12.,on=(mk&64)==64?3.:4.; m=max(m,stripe(u,.07,du)*dash(s,per,on,ds)); } if((mk&4)==4){m=max(m,stripe(abs(u)-(hw-.32),.07,du));} if((mk&8)==8&&hw>3.){m=max(m,stripe(u,.07,du)*dash(s,9.,3.,ds));} 
+     int ln=int(vI.w+.5)/16,nf=ln-(ln/4)*4,nb=ln/4; if(open&&ln>0){ float e=hw-.2,lw=2.*e/float(nf+nb); for(int i=1;i<6;i++){ if(i>=nf+nb)break; float x=-e+lw*float(i); if(i==nb)m=max(m,max(stripe(u-x-.13,.06,du),stripe(u-x+.13,.06,du))); else m=max(m,stripe(u-x,.06,du)*dash(s,(mk&64)==64?6.:12.,(mk&64)==64?2.:4.,ds)); } if((mk&4)==4)m=max(m,stripe(abs(u)-(hw-.2),.07,du)); }
+     else if(open){ if((mk&1)==1){float per=(mk&64)==64?6.:12.,on=(mk&64)==64?3.:4.; m=max(m,stripe(u,.07,du)*dash(s,per,on,ds)); } if((mk&4)==4){m=max(m,stripe(abs(u)-(hw-.32),.07,du));} if((mk&8)==8&&hw>3.){m=max(m,stripe(u,.07,du)*dash(s,9.,3.,ds));} 
      }
      col=mix(col,wc,m*wear); gR=mix(gR,.6,m*.5); }
  } else if(kd==0||kd==14){ vec2 g=w*vec2(1.67,3.33); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float jn=step(.46,max(f.x,f.y)); float r=h21(floor(g)); vec3 t=mix(vec3(.3,.27,.235),vec3(.25,.235,.22),r); if(kd==0)t=mix(t,vec3(.3,.2,.155),step(.93,fract(w.x*.125))+step(.93,fract(w.y*.125))); col=t*(.85+.3*b.r)*mix(1.,1.-.4*jn,nr); gR=.8;

@@ -37,7 +37,7 @@ export class Nav{
     const cps=wps.map((_,i)=>i===seq.length-1?L:S[wi[i]]??L);const all=[];const src=loop?[...cps.slice(1),L]:cps.slice(1);let pv=0;for(const c of src){const g=c-pv,q=Math.max(1,Math.round(g/420));for(let i=1;i<=q;i++)all.push(pv+g*i/q);pv=c;}
     // free asphalt left and right of the line, for a car centre
     const lim=[new Float32Array(m),new Float32Array(m)],on=(x,z)=>{for(const f of[e=>G.cls[e]<=9,e=>G.cls[e]<=7&&G.wid[e]>58,e=>G.cls[e]<=7&&G.wid[e]>66]){const r=this.w.nearestRoad(x,z,8,f);if(r&&r.d<G.wid[r.e]/20-.75)return true;}return false;};
-    for(let i=0;i<m;i++)for(const s of[0,1]){let u=0;while(u<2.6&&on(Q[i][0]-dirs[i][1]*(u+.4)*(s?1:-1),Q[i][1]+dirs[i][0]*(u+.4)*(s?1:-1)))u+=.4;lim[s][i]=u;}
+    for(let i=0;i<m;i++)for(const s of[0,1]){let u=0;while(u<3.8&&on(Q[i][0]-dirs[i][1]*(u+.4)*(s?1:-1),Q[i][1]+dirs[i][0]*(u+.4)*(s?1:-1)))u+=.4;lim[s][i]=u;}
     const min=a=>a.map((v,i)=>Math.min(a[gi(i-1)],v,a[gi(i+1)]));
     return{Q,dirs,curv,kx:curv.map((v,i)=>Math.max(Math.abs(curv[gi(i-1)]),Math.abs(v),Math.abs(curv[gi(i+1)]))),lo:min(lim[0]),hi:min(lim[1]),step:st,len:L,loop,m,cps:all.filter((c,i,A)=>!i||c-A[i-1]>20||i===A.length-1),wps:cps};}
 }

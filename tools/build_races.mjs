@@ -30,7 +30,7 @@ function uturns(p){const U=[];for(let s=0,l=-99;s<p.len;s+=4){const a=pathAt(p,s
 function tune(w,n,P){const G=w.G;let r=n.racePath(P,true);if(!r)return P;P=P.slice();
   for(let it=0,U=uturns(r);it<6&&U.length;it++){let done=false;for(const[s,k]of U){let i=0,bd=1e9;r.wps.slice(0,P.length).forEach((c,j)=>{const d=Math.min(Math.abs(c-s),r.len-Math.abs(c-s));if(d<bd){bd=d;i=j;}});for(const o of[-k-12,k+12,-k-60,k+60]){const a=pathAt(r,s+o),Q=P.slice();Q[i]=[Math.round(a.x),Math.round(a.z)];const t=n.racePath(Q,true);if(!t)continue;const V=uturns(t);if(V.length<U.length&&t.len>r.len*.8){P=Q;r=t;U=V;done=true;break;}}if(done)break;}if(!done)break;}
   const good=s=>{let turn=0,free=9,cls=0;for(let q=-64;q<=90;q+=4){const a=pathAt(r,s+q),e=w.nearestRoad(a.x,a.z,8,e=>G.cls[e]<=7);if(!e||a.l>.3)return-1e9;turn+=Math.abs(a.k)*4;if(q<36){free=Math.min(free,r.lo[a.i]+r.hi[a.i]);cls=Math.max(cls,G.cls[e.e]);}}return cls>6||cls<1?-1e9:-Math.min(turn,2)*30-Math.max(0,4.4-free)*12-(cls>5?12:cls>4?6:0);};
-  if(good(0)>-30)return P;
+  if(good(0)>-34)return P;
   let best=-1e9,bs=0;for(let s=0;s<r.len;s+=12){const d=Math.min(s,r.len-s),v=good(s)-d/250;if(v>best){best=v;bs=s;}}
   // pins as they lie on the cleaned course, shifted so that the start comes first; a middle pin between far ones keeps the route
   const C=r.wps.slice(0,P.length).map((s,i)=>[i?((s%r.len)+r.len)%r.len:0,i]),at=s=>{const a=pathAt(r,s);return[a.x,a.z];},near=Math.min(bs,r.len-bs)<700;

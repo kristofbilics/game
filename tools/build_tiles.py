@@ -191,6 +191,32 @@ if PH:
         for i,j in zip(T_,q): e=int(r2.integers(-5,6)); D[i]['rc']=tuple(max(0,min(255,v+e)) for v in D[K[j[r2.integers(len(j))]]]['rc'])
     print('photographed',sum(d['ph']>0 for d in D),'roof colour from photo',sum('prc' in d for d in D),'floors',collections.Counter(d['f'] for d in D if d['ph']))
 print('styles',collections.Counter(d['s'] for d in D),'roofs',collections.Counter(d['roof'] for d in D),'floors',collections.Counter(d['f'] for d in D if d['s']==PANEL))
+# ---- nothing stands on a carriageway: canopies are raised, houses trimmed back to the kerb
+LF=pickle.load(open(SRC+'/lifts.pkl','rb')); RS=[] # ground-level pieces only: a building may stand under a viaduct
+for i,r in enumerate(roads):
+    if r[0]>7: continue
+    run=[]
+    for p,l in zip(r[2],LF[i]):
+        if l<.3: run.append(tuple(p)); continue
+        if len(run)>1: RS.append((r,run))
+        run=[]
+    if len(run)>1: RS.append((r,run))
+RB=shapely.buffer([LineString(p) for _,p in RS],[r[1]/2+(.35 if r[0]<7 else .15) for r,_ in RS]); RBT=STRtree(RB)
+near=collections.defaultdict(list); q=RBT.query([d['P'] for d in D],predicate='intersects')
+for i,j in zip(*q): near[i].append(j)
+cut=drop=can=0; add=[]; gone=set()
+for i,d in enumerate(D):
+    if d['c']=='carport' and (i in near or d['area']>70) and d['area']<2500 and d['f']<=1: d.update(mh=4.4,h=5.0,roof=FLAT); can+=1; continue
+    if i not in near or d['mh']>3.5: continue
+    g=d['P'].difference(shapely.union_all(RB[near[i]])); g=g.buffer(-.35,join_style='mitre').buffer(.35,join_style='mitre'); ps=[shapely.geometry.polygon.orient(p.simplify(.12),1) for p in shapely.get_parts(g) if p.geom_type=='Polygon' and p.area>7]
+    slim=lambda p:p.buffer(-1.6).is_empty
+    if not slim(d['P']): ps=[p for p in ps if not slim(p)] # no leftover slivers
+    if sum(p.area for p in ps)<.4*d['P'].area: gone.add(i); drop+=1; continue
+    cut+=1; ps.sort(key=lambda p:-p.area); d['P']=ps[0]
+    for p in ps[1:]:
+        if not p.buffer(-2.5).is_empty: add.append(dict(d,P=p,name=None,cx=p.centroid.x,cz=p.centroid.y,area=p.area,acc=(0,0,0),shop=0))
+D=[d for i,d in enumerate(D) if i not in gone]+add
+print('off the road: trimmed',cut,'extra parts',len(add),'dropped',drop,'canopies raised',can)
 # signs: named buildings + places on the wall nearest a road
 BT=STRtree([d['P'] for d in D]); want=collections.defaultdict(list)
 for i,d in enumerate(D):
@@ -270,6 +296,14 @@ for x in load('infrastructure'):
     if x['class'] in('fence','hedge','wall','city_wall') and x['geometry'][1]==2:
         c=np.array(wkb.loads(x['geometry']).coords); FN.append(({'fence':0,'hedge':1,'wall':2,'city_wall':3}[x['class']],np.array(LineString(np.c_[xz(c[:,0],c[:,1])]).simplify(.3).coords)))
 SPECIAL={'Víztorony','Batthyány-kastély','Nádasdy-vár','Felső vár','Arena Savaria','MMIK','Burg Schlaining','Burghotel Lockenhaus','Weöres Sándor Színház'}
+# ---- fences and masts off the carriageway
+nf=len(FN); F2=[]
+for t,c in FN:
+    L=LineString(c); j=RBT.query(L,predicate='intersects')
+    if len(j): L=L.difference(shapely.union_all(RB[j]))
+    F2+=[(t,np.array(p.coords)) for p in shapely.get_parts(L) if p.geom_type=='LineString' and p.length>.8]
+FN=F2; j=set(RBT.query([Point(p[1],p[2]) for p in PT],predicate='intersects')[0].tolist()); PT=[p for i,p in enumerate(PT) if not(i in j and p[0] in(2,6,7,8))]
+print('fences',nf,'->',len(FN))
 # ---- packs
 PK=4000; pk=collections.defaultdict(lambda:dict(b=[],a=[],p=[],f=[],s=[]))
 key=lambda x,z:(int((x+HALF)//PK),int((z+HALF)//PK)); cell=lambda x,z,k:int((z+HALF-k[1]*PK)//500)*8+int((x+HALF-k[0]*PK)//500)
