@@ -131,7 +131,7 @@ async function build(tx,tz){
   for(const[e,i]of S){const c=R.cls[e],hw=R.wid[e]/20,U=R.U[i]&&R.U[i+1],fl=R.flags[e]; if(U&&c>=1&&c<=6&&!(fl&32)&&!(fl&8)&&R.Y[i]<.2&&R.Y[i+1]<.2){ribbon(f,W,e,i,hw,hw+2,10,1,0,16);ribbon(f,W,e,i,-hw-2,-hw,10,1,1,16);}}
   for(const[e,i]of S){const c=R.cls[e],kind=RK(e),fl=R.flags[e],U=R.U[i]&&R.U[i+1],hw=c===10?(fl&4?1.1:.7):c===12?2:R.wid[e]/20,ly=2+LAY[c];
     // mark bits: 1 centre dashed, 2 centre solid, 4 edge lines, 8 one-way, 16/32 zebra at start/end
-    let mk=0; if(kind===12&&c<=3){if(!(fl&1))mk|=1;if(!U||c===0)mk|=4;if(fl&1)mk|=8;if(U&&c>0){if(init.big[R.a[e]])mk|=16;if(init.big[R.b[e]])mk|=32;}} else if(kind===12&&c===4&&!U&&hw>2.7)mk|=1; if(U)mk|=64; if(fl&32)mk&=~1;
+    let mk=0; if(kind===12&&c<=3){if(!(fl&1))mk|=1;if(!U||c===0)mk|=4;if(fl&1)mk|=8;if(U&&c>0&&R.len[e]>32&&!(fl&32)){if(init.big[R.a[e]])mk|=16;if(init.big[R.b[e]])mk|=32;}} else if(kind===12&&c===4&&!U&&hw>2.7)mk|=1; if(U)mk|=64; if(fl&32)mk&=~1;
     ribbon(f,W,e,i,-hw,hw,kind,ly,mk,U?16:20); sides(g,W,e,i,hw);
     if(c<=9)for(const n of[i===R.off[e]?R.a[e]:-1,i===R.off[e+1]-2?R.b[e]:-1])if(n>=0&&deg[n]>=2&&!nodesDone.has(n)&&!(deg[n]===2&&(dirs[n*2]||dirs[n*2+1]))){nodesDone.add(n);disc.push([n,kind,ly,fl]);}
   }

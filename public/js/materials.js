@@ -91,12 +91,12 @@ export function terrainMaterial(){const m=new THREE.MeshLambertMaterial(); m.nam
  '#include <map_fragment>':`
  vec2 mu=(vMap+${HALF}.)/${HALF*2}.; float dz=length(vViewPosition); float px=max(length(fwidth(vMap)),.002),nr=1.-smoothstep(.04,.35,px),mr=1.-smoothstep(.4,3.,px);
  vec4 a=texture2D(uNoise,vMap*.0021),b=texture2D(uNoise,vMap*.021),c=texture2D(uNoise,vMap*.19),d=texture2D(uNoise,vMap*1.9);
- vec3 sat=texture2D(uSat,mu).rgb; sat=pow(sat,vec3(.92))*1.25; int k=int(texelFetch(uCls,clamp(ivec2((vMap+(b.rg-.5)*9.+(c.rg-.5)*3.+${HALF}.)/${CS}),ivec2(0),ivec2(${CN-1})),0).r*255.+.5);
+ vec3 sat=texture2D(uSat,mu).rgb; {float L=dot(sat,vec3(.3,.6,.1)),g=L*1.15/(1.+3.4*L*L*L+1.6*L);sat=mix(vec3(L),sat,1.12)*g/max(L,.004);sat*=vec3(1.,.985,.88);} int k=int(texelFetch(uCls,clamp(ivec2((vMap+(b.rg-.5)*9.+(c.rg-.5)*3.+${HALF}.)/${CS}),ivec2(0),ivec2(${CN-1})),0).r*255.+.5);
  vec3 gr=mix(vec3(.075,.125,.026),vec3(.13,.155,.045),b.r*.7+a.r*.5-.1); vec3 col=sat; float keep=.55; float nearK=1.-smoothstep(250.,1800.,dz);
  if(k==0){col=gr*1.05;keep=.6;} else if(k==1){float ang=floor(a.b*6.)*.52; vec2 rd=vec2(cos(ang),sin(ang)); float rows=.5+.5*sin(dot(vMap,rd)*4.2); col=sat*mix(1.,.82+.36*rows,nr); keep=1.; col*=.9+.2*c.g;} 
  else if(k==2){col=mix(vec3(.05,.065,.02),vec3(.095,.07,.035),c.r);keep=.25;} else if(k==3){col=gr*mix(1.,.9,b.g);keep=.12;} else if(k==5){col=mix(vec3(.17,.16,.135),gr,smoothstep(.42,.6,b.r));keep=.3;}
  else if(k==6){col=vec3(.03,.05,.045);keep=.2;} else if(k==7){float rows=smoothstep(.25,.5,abs(fract(vMap.x*.45+vMap.y*.12)-.5)); col=mix(vec3(.16,.125,.08),vec3(.06,.12,.025),mix(.5,rows,nr));keep=.45;} else if(k==8){col=vec3(.27,.22,.15);keep=.6;} else if(k==9){col=vec3(.075,.145,.03);keep=.2;} else if(k==10){col=gr*.8;keep=.6;} else if(k==11){col=mix(gr,vec3(.25,.24,.22),.3);keep=.3;}
- float lum=dot(sat,vec3(.3,.6,.1)); col=mix(sat,mix(col,sat,keep),nearK); col*=1.+((c.g-.5)*.35+(c.b-.5)*.3)*mr+((d.b-.5)*.9+(d.a-.5)*.35)*nr; diffuseColor.rgb=max(col,0.);`},
+ float lum=dot(sat,vec3(.3,.6,.1)); float fk=k==3||k==9||k==11?.3:k==2?.8:.95; col=mix(mix(col,sat,fk),mix(col,sat,keep),nearK); col*=1.+((c.g-.5)*.35+(c.b-.5)*.3)*mr+((d.b-.5)*.9+(d.a-.5)*.35)*nr; diffuseColor.rgb=max(col,0.);`},
  `attribute vec3 ipos; uniform highp sampler2D uHgt; uniform vec2 org; varying vec2 vMap; float hg(ivec2 p){return texelFetch(uHgt,clamp(p,ivec2(0),ivec2(${GN-1})),0).r;}`,'varying vec2 vMap; uniform sampler2D uSat; uniform sampler2D uCls;',m.userData.org={org:{value:new THREE.Vector2()}});}
 
 // ---- vegetation: painted once on canvases
