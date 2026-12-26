@@ -1,4 +1,4 @@
-# Szombathely Drive
+# Savaria Drive
 
 A free-roam driving game for Chromium browsers (Chrome, Edge, Brave, Opera). The map is the real street network, buildings, terrain and land use of Szombathely and every town and village within 30 km, including Kőszeg, Sárvár, Körmend, Bük, Vasvár, Csepreg, Rechnitz, Lockenhaus and Güssing.
 

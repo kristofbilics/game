@@ -1,1 +1,1 @@
-{"type":"module","name":"szombathely-drive","private":true,"scripts":{"start":"node server.mjs","test":"node tools/smoke.mjs"}}
+{"type":"module","name":"savaria-drive","private":true,"scripts":{"start":"node server.mjs","test":"node tools/smoke.mjs"}}

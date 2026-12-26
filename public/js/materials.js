@@ -55,6 +55,11 @@ export function buildingMaterial(){const m=new THREE.MeshStandardMaterial({rough
  '#include <emissivemap_fragment>':'totalEmissiveRadiance+=gE;','#include <aomap_fragment>':'reflectedLight.indirectSpecular*=1.+gl*3.5;'},
  'attribute vec2 uvb; attribute vec4 info; attribute vec2 dim; attribute vec4 bcol; varying vec2 vB; varying vec2 vD; varying vec3 vC; flat varying vec4 vI;','varying vec2 vB; varying vec2 vD; varying vec3 vC; flat varying vec4 vI;');}
 
+// painted lines averaged over the pixel footprint, across and along the road separately, so they thin out with distance
+const PAINT=`
+float stripe(float d,float h,float w){return clamp((d+h)/w+.5,0.,1.)-clamp((d-h)/w+.5,0.,1.);}
+float dashI(float x,float p,float n){return floor(x/p)*n+min(mod(x,p),n);}
+float dash(float s,float p,float n,float w){return (dashI(s+w*.5,p,n)-dashI(s-w*.5,p,n))/w;}`;
 export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,envMapIntensity:.6}); m.name='flat';
  return patch(m,{'#include <uv_vertex>':'#include <uv_vertex>\nvB=uvb; vI=info; vD=dim;','#include <project_vertex>':'#include <project_vertex>\n gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-(.0011+.0004*info.w)),1.); vW=(modelMatrix*vec4(position,1.)).xz;'},{
  '#include <map_fragment>':`
@@ -63,11 +68,11 @@ export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness
  if(kd==12||kd==17||kd==1||kd==10){ float v=.088+.05*a.r+.022*(b.g-.5); if(kd==17)v*=1.25; if(kd==1)v*=1.12;
    if(kd==12&&hw<12.){float lane=abs(abs(u)-hw*.5); v*=1.+.1*smoothstep(.2,.9,abs(lane-.75)); v*=1.-.12*smoothstep(.75,1.,abs(u)/hw); float pt=step(.86,h21(floor(vec2(u*.4+7.,s*.13+a.g*2.)))); v*=1.-.2*pt; float cr=abs(texture2D(uNoise,vec2(u*.19,s*.13)).g-.5); v*=1.-.2*nr*smoothstep(.02,.0,cr)*smoothstep(.5,.62,a.b);}
    v*=1.+(c.a-.5)*.45*nr+(c.b-.5)*.35*nr; col=vec3(v,v*.985,v*.96); 
-   if(kd==10){col=vec3(.23,.222,.205)*(.75+.5*b.r)*(1.+(c.b-.5)*.3*nr); float cu=abs(u)-hw; col=mix(col,vec3(.36,.35,.33),step(cu,.16)); col*=1.-.55*(1.-smoothstep(.0,.03+px,cu)); col*=1.-.25*nr*(1.-smoothstep(0.,.02+px,abs(fract(s*.5)-.5)*2.-.0)); }
+   if(kd==10){col=vec3(.23,.222,.205)*(.75+.5*b.r)*(1.+(c.b-.5)*.3*nr); float cu=abs(u)-hw; col=mix(col,vec3(.36,.35,.33),step(cu,.16)); col*=1.-.55*(1.-smoothstep(.0,.03+max(fwidth(u),.002),cu)); col*=1.-.25*nr*(1.-smoothstep(0.,.02+px,abs(fract(s*.5)-.5)*2.-.0)); }
    if(kd==1){} 
-   if(kd==12&&hw<12.){ float wear=.72+.28*step(.28,b.b); vec3 wc=vec3(.62,.62,.6)*wear; float m=0.; float aa=px*.8; bool open=vD.x>0.&&vD.y>0.;
-     if(open){ if((mk&1)==1){float per=(mk&64)==64?6.:12.,on=(mk&64)==64?3.:4.; m=max(m,smoothstep(.07+aa,.07-aa*.2,abs(u))*step(mod(s,per),on)); } if((mk&4)==4){m=max(m,smoothstep(.07+aa,.07-aa*.2,abs(abs(u)-(hw-.32))));} if((mk&8)==8&&hw>3.){m=max(m,smoothstep(.07+aa,.07-aa*.2,abs(u))*step(mod(s,9.),3.));} 
-       if((mk&16)==16&&vD.x<3.2&&vD.x>.2)m=max(m,step(.5,fract(u))*step(abs(u),hw-.3)); if((mk&32)==32&&vD.y<3.2&&vD.y>.2)m=max(m,step(.5,fract(u))*step(abs(u),hw-.3)); if((mk&32)==32&&vD.y>4.&&vD.y<4.5&&u>0.)m=1.; if((mk&16)==16&&vD.x>4.&&vD.x<4.5&&u<0.)m=1.; }
+   if(kd==12&&hw<12.){ float wear=.72+.28*step(.28,b.b); vec3 wc=vec3(.62,.62,.6)*wear; float m=0.; float du=max(fwidth(u),.002),ds=max(fwidth(s),.002); bool open=vD.x>0.&&vD.y>0.;
+     if(open){ if((mk&1)==1){float per=(mk&64)==64?6.:12.,on=(mk&64)==64?3.:4.; m=max(m,stripe(u,.07,du)*dash(s,per,on,ds)); } if((mk&4)==4){m=max(m,stripe(abs(u)-(hw-.32),.07,du));} if((mk&8)==8&&hw>3.){m=max(m,stripe(u,.07,du)*dash(s,9.,3.,ds));} 
+     }
      col=mix(col,wc,m*wear); gR=mix(gR,.6,m*.5); }
  } else if(kd==0||kd==14){ vec2 g=w*vec2(1.67,3.33); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float jn=step(.46,max(f.x,f.y)); float r=h21(floor(g)); vec3 t=mix(vec3(.3,.27,.235),vec3(.25,.235,.22),r); if(kd==0)t=mix(t,vec3(.3,.2,.155),step(.93,fract(w.x*.125))+step(.93,fract(w.y*.125))); col=t*(.85+.3*b.r)*mix(1.,1.-.4*jn,nr); gR=.8;
  } else if(kd==18){ col=vec3(.62,.62,.6)*(.74+.26*step(.3,b.b))*(1.+(c.a-.5)*.35*nr); gR=.6;
@@ -75,11 +80,11 @@ export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness
  } else if(kd==3){ col=vec3(.32,.09,.05)*(.85+.3*b.r);
  } else if(kd==4){ col=vec3(.42,.34,.22)*(.8+.4*b.r);
  } else if(kd==11||kd==13){ vec3 gv=mix(vec3(.27,.235,.18),vec3(.2,.155,.1),a.r)*(.7+.6*b.r)*(1.+(c.b-.5)*.8*nr); float gs=kd==13?smoothstep(.45,.2,abs(u)+b.g*.25-.12)+smoothstep(hw-.55,hw,abs(u)+b.g*.4):smoothstep(hw-.2,hw,abs(u)+b.g*.3-.1); col=mix(gv,vec3(.085,.115,.035)*(.7+.6*c.b),clamp(gs,0.,1.));
- } else if(kd==15){ col=vec3(.19,.17,.15)*(.6+.8*c.b); float sl=step(abs(fract(s/.62)-.5),.2)*step(abs(u),1.25); col=mix(col,vec3(.23,.21,.19),sl*max(nr,.3)); float rl=smoothstep(.05+px*.5,.05,abs(abs(u)-.75)); col=mix(col,vec3(.3,.27,.25),rl); gR=mix(gR,.35,rl); }
+ } else if(kd==15){ col=vec3(.19,.17,.15)*(.6+.8*c.b); float sl=step(abs(fract(s/.62)-.5),.2)*step(abs(u),1.25); col=mix(col,vec3(.23,.21,.19),sl*max(nr,.3)); float rl=stripe(abs(u)-.75,.05,max(fwidth(u),.002)); col=mix(col,vec3(.3,.27,.25),rl); gR=mix(gR,.35,rl); }
  vec3 lamp=vec3(0.); if(uNight>.01&&(kd==12||kd==10||kd==17||kd==14)&&((mk&64)==64||(kd==10&&vI.y>0.))){float ls=mod(s+18.,36.)-18.,lu=u-(hw+1.); lamp=col*vec3(1.,.72,.42)*uNight*(1.9*exp(-(ls*ls+lu*lu)/70.)+.16);} 
  diffuseColor.rgb=col;`,
  '#include <roughnessmap_fragment>':'float roughnessFactor=gR;','#include <emissivemap_fragment>':'totalEmissiveRadiance+=lamp;'},
- 'attribute vec2 uvb; attribute vec4 info; attribute vec2 dim; varying vec2 vB; varying vec2 vD; varying vec2 vW; flat varying vec4 vI;','varying vec2 vB; varying vec2 vD; varying vec2 vW; flat varying vec4 vI;');}
+ 'attribute vec2 uvb; attribute vec4 info; attribute vec2 dim; varying vec2 vB; varying vec2 vD; varying vec2 vW; flat varying vec4 vI;','varying vec2 vB; varying vec2 vD; varying vec2 vW; flat varying vec4 vI;'+PAINT);}
 
 export function waterMaterial(){const m=new THREE.MeshStandardMaterial({color:0x1c2f2c,roughness:.08,metalness:.1,envMapIntensity:1.3}); m.name='water';
  return patch(m,{'#include <project_vertex>':'#include <project_vertex>\n gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-.0012),1.); vW=(modelMatrix*vec4(position,1.)).xz; vK=info.x;'},{
