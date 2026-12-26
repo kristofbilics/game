@@ -55,11 +55,32 @@ function tower(g,c,u,w,y,ht,cap,wall,roof,seed){
   else if(cap===1){lathe(g,c[0],c[1],8,[[w*.5*1.03,y+body],[w*.36,y+body+ht*.08],[0,y+ht]],[92,96,100],[PLAIN,0,0,0],rot+Math.PI/8-Math.PI/4);for(let i=0;i<4;i++){const a=rot+i*Math.PI/2;lathe(g,c[0]+Math.cos(a)*r*.82,c[1]+Math.sin(a)*r*.82,4,[[w*.12,y+body],[0,y+body+ht*.14]],[92,96,100],[PLAIN,0,0,0],a);}}
   else{const s=ht-body,Y=y+body; lathe(g,c[0],c[1],8,[[w*.58,Y],[w*.6,Y+s*.05],[w*.52,Y+s*.18],[w*.38,Y+s*.3],[w*.27,Y+s*.4],[w*.25,Y+s*.52],[w*.33,Y+s*.58],[w*.29,Y+s*.68],[w*.1,Y+s*.78],[.12,Y+s*.84],[.06,Y+s]],roof[0]>roof[1]*1.25&&hash(seed,3)<.5?roof:cop,[PLAIN,0,0,0],rot);}
 }
+// Szombathely town hall: concrete base with long window strips, and the tower of ribbed concrete bands on a recessed neck
+function hall(g,W,r,base,lift){
+  const C=[186,180,167],C2=[158,152,140],DK=[34,40,48],FR=[128,130,130],P0=[PLAIN,0,0,0],grow=(q,d)=>d?offset(q,-d):q;
+  const edges=(q,f)=>{for(let k=0;k<q.length;k++){const a=q[k],b=q[(k+1)%q.length],w=Math.hypot(b[0]-a[0],b[1]-a[1]);if(w>.1)f(a,[(b[0]-a[0])/w,(b[1]-a[1])/w],w,k);}};
+  const face=(a,u,s0,s1,y0,y1,o,c)=>{const q=(s,y)=>[a[0]+u[0]*s+u[1]*o,base+y,a[1]+u[1]*s-u[0]*o];g.poly([q(s1,y0),q(s0,y0),q(s0,y1),q(s1,y1)],c,P0,0);};
+  const side=(a,u,s,y0,y1,o0,o1,c,d)=>{const q=(o,y)=>[a[0]+u[0]*s+u[1]*o,base+y,a[1]+u[1]*s-u[0]*o],v=[q(o1,y0),q(o0,y0),q(o0,y1),q(o1,y1)];g.poly(d>0?v:v.reverse(),c,P0,0);};
+  const ring=(q0,q1,y0,y1,c,up)=>{for(let k=0;k<q0.length;k++){const j=(k+1)%q0.length,v=(q,y)=>[q[0],base+y,q[1]];g.poly([v(q0[j],y0),v(q0[k],y0),v(q1[k],y1),v(q1[j],y1)],c,P0,up);}};
+  const slab=(o,y0,y1,c)=>{const q=grow(r,o);edges(q,(a,u,w)=>face(a,u,0,w,y0,y1,0,c));ring(r,q,y0,y0,C2,0);ring(r,q,y1,y1,c,1);return q;};
+  const lid=(q,y,c)=>{for(const t of tri(q))g.poly(t.map(k=>[q[k][0],base+y,q[k][1]]),c,[FLATR,PUBLIC,7,0],1,v=>[v[0],v[2]]);};
+  const strip=(a,u,s0,s1,y0,y1)=>{face(a,u,s0,s1,y0,y1,.04,DK);const n=Math.max(1,Math.round((s1-s0)/1.45));for(let k=0;k<=n;k++){const s=s0+(s1-s0)*k/n;face(a,u,Math.max(s0,s-.07),Math.min(s1,s+.07),y0,y1,.07,FR);}face(a,u,s0,s1,y0-.08,y0+.04,.08,FR);};
+  if(lift){const bands=[[11.5,14.15],[15.75,17.25],[18.85,20.35],[21.95,23.45],[25.05,27.7]];
+    edges(r,(a,u,w)=>{for(let k=0;k<4;k++)strip(a,u,.02,w-.02,bands[k][1],bands[k+1][0]);});
+    for(const[y0,y1]of bands){const q=slab(.6,y0,y1,C2);edges(q,(a,u,w)=>{const n=Math.round(w/.9);for(let k=0;k<n;k++){const s=w*(k+.5)/n;face(a,u,s-.27,s+.27,y0,y1,.2,C);side(a,u,s-.27,y0,y1,0,.2,C2,-1);side(a,u,s+.27,y0,y1,0,.2,C2,1);}});}
+    const q=grow(r,.6),n=grow(r,-2.4);ring(n,q,9.9,11.5,[138,132,121],0);edges(n,(a,u,w)=>face(a,u,0,w,7.2,9.9,0,[122,117,107]));lid(grow(r,.58),27.45,[150,146,138]);
+    const o=obb(r);if(o)box(g,o.c,o.u,3.2,2.4,base+27.4,base+30,C2,P0);return;}
+  edges(r,(a,u,w)=>{const mx=a[0]+u[0]*w/2+W.ox,mz=a[1]+u[1]*w/2+W.oz,door=Math.hypot(mx+28.7,mz-101.5)<4;face(a,u,0,w,-1.2,6.4,0,C);face(a,u,0,w,3.35,3.6,.06,C2);if(w<4)return;
+    strip(a,u,.9,w-.9,4.55,6.1);const n=Math.max(1,Math.round(w/9.5)),l=w/n;for(let k=0;k<n;k++)if(door&&k===(n>>1)){strip(a,u,l*k+.5,l*k+l-.5,.05,2.9);const c=[a[0]+u[0]*l*(k+.5)+u[1]*1.4,a[1]+u[1]*l*(k+.5)-u[0]*1.4];box(g,c,u,l/2,1.5,base+3,base+3.35,C,P0);}else strip(a,u,l*k+.6,l*k+l-.6,1.05,2.6);
+    if(Math.hypot(mx+64.4,mz-113.8)<4){const s=w-2.2,v=(x,y)=>[a[0]+u[0]*(s-x)+u[1]*.62,base+y,a[1]+u[1]*(s-x)-u[0]*.62];g.poly([v(-.45,6.75),v(0,6.4),v(.45,6.75),v(.45,7.7),v(-.45,7.7)],[150,34,38],P0,0);}});
+  slab(.5,6.3,8.1,C);lid(r,7.7,[150,146,138]);
+}
 function building(g,p,i,W){
   const rings=p.B[i],st=p.bs[i]&15,shop=p.bs[i]>>4&1,core=p.bs[i]>>5&1,n=p.bs.length; let ht=p.bh[i]/10; const fl=p.bf[i]; let rt=p.bt[i];
   const col=a=>[p[a][i],p[a][i+n],p[a][i+2*n]],wc=col('bwc'),rc=col('brc'),acc=col('bacc'),dx=p.ox-W.ox,dz=p.oz-W.oz,ls=rings.map(r=>r.map(q=>[q[0]+dx,q[1]+dz])),r0=ls[0];
   let lo=1e9,hi=-1e9; for(const q of r0){const y=h(q[0]+W.ox,q[1]+W.oz);lo=Math.min(lo,y);hi=Math.max(hi,y);} const base=lo*.4+hi*.6,bot=lo-.6+p.bm[i]/5,top=base+ht,seed=(hash(p.bx[i%p.bx.length],i,7)*255)|0,lab=p.lab.get(i),lift=p.bm[i]>0;
   const o=obb(r0); if(!o)return; const A=Math.abs(area(r0)),slope=SL[st]*(st===HOUSE?.85+hash(seed,1)*.35:1),info=[st,Math.max(1,fl),seed,(shop?1:0)|(core?2:0)|(acc[0]+acc[1]+acc[2]>0?4:0)];
+  if(st===10){hall(g,W,r0,base,lift);if(!lift)for(let k=0;k<r0.length;k++){const a=r0[k],b=r0[(k+1)%r0.length];W.col.push(a[0]+W.ox,a[1]+W.oz,b[0]+W.ox,b[1]+W.oz);}return;}
   let wallTop=()=>top,ridge=null;
   if(rt===1&&(ls.length>1||(r0.length>12&&A/(o.L*o.W)<.6)))rt=2;
   if(rt===1||rt===4){const nn=o.n,d=q=>(q[0]-o.c[0])*nn[0]+(q[1]-o.c[1])*nn[1]; const hs=o.W/2; let sl=slope; if(hs*sl>(st===CHURCH?11:4.6))sl=(st===CHURCH?11:4.6)/hs;

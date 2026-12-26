@@ -219,6 +219,15 @@ for i,d in enumerate(D):
         if not p.buffer(-2.5).is_empty: add.append(dict(d,P=p,name=None,cx=p.centroid.x,cz=p.centroid.y,area=p.area,acc=(0,0,0),shop=0))
 D=[d for i,d in enumerate(D) if i not in gone]+add
 print('off the road: trimmed',cut,'extra parts',len(add),'dropped',drop,'canopies raised',can)
+# Szombathely town hall: the source stacks one box per storey and has no base under them. One lifted tower and
+# a two-storey base instead, both drawn by hall() in worker.js; the wing towards Kossuth Lajos utca belongs to it.
+HALLID='ad1effd0-25b9-4bb5-b86b-6e0347957b99'; WING=('8e045017-4789-4b20-9dc3-72549c431bbf','6f22b28b-2e22-454e-b8ba-75702da7237c'); HP=next(Polygon(np.c_[xz(*np.array(g.exterior.coords).T)]) for x,g in zip(B,G_) if x['id']==HALLID)
+fl_=[d for d in D if d['x'].get('part') and d['x'].get('building_id')==HALLID]; tw=next(d for d in fl_ if d['mh']>11 and d['x']['height']==25.5)
+at_=next(i for i,d in enumerate(D) if d is fl_[0]); D=[d for d in D if not any(d is q for q in fl_)]; con=dict(s=10,roof=FLAT,rc=(150,146,138),wc=(186,180,167),acc=(0,0,0),shop=0,core=0,ph=0)
+for d in D:
+    if d['x']['id'] in WING: d.update(con,h=8.1,f=2,mh=0)
+tw={**tw,**con}
+D[at_:at_]=[{**tw,'h':27.7,'f':5,'mh':11.5,'name':None},dict(tw,h=8.1,f=2,mh=0,name='Polgármesteri Hivatal',P=shapely.geometry.polygon.orient(HP,1),cx=HP.centroid.x,cz=HP.centroid.y,area=HP.area)]
 # signs: named buildings + places on the wall nearest a road
 BT=STRtree([d['P'] for d in D]); want=collections.defaultdict(list)
 for i,d in enumerate(D):
