@@ -8,12 +8,13 @@ The game ships with prebuilt data in `public/data`. To rebuild it, set `MAP_SRC`
 4. `build_roads.py`, `build_ground.py`, `build_tiles.py` write the binary packs.
 5. `bundle_tiles.py` joins the tile packs into regional files.
 6. `build_signs.py` places signs, signals, crossings and direction boards (`signs.json`) and restores the one-way rule on roundabouts in `roads.bin`.
-7. `node build_races.mjs` resolves the event waypoints and writes `races.json`.
+7. `build_water.py` writes the rivers and streams (`water.bin`).
+8. `node build_races.mjs` resolves the event waypoints and writes `races.json`.
 
 House colours and heights come from street photos and are kept in `photo_houses.json`, so step 4 works without them being fetched again. To refresh them: `build_tiles.py foot` (footprints), `photo_list.py`, `photo_plan.py` (which photo shows which wall), `photo_measure.py` (about an hour, resumable; needs `ph/det/model.onnx`, the ONNX export of DETR ResNet-50 panoptic, Apache 2.0, for photos Mapillary has not labelled), then `photo_houses.py`.
 
 Python needs numpy, pandas, pyproj, shapely, pyarrow, pillow and rasterio-style readers; see the imports at the top of each script.
 
-Checks: `node handling.mjs` benches every car (cornering, braking in a turn, handbrake); `node simtraffic.mjs` measures whether traffic stays on asphalt and obeys signals; `node simoff.mjs` does the same for race opponents; `node simrace.mjs [event ids]` races the AI round every event without graphics; `node shot.mjs out.png "<js>"` takes an in-game screenshot with Playwright; `node smoke.mjs` plays through the menus and finishes a race.
+Checks: `node handling.mjs` benches every car (cornering, braking in a turn, handbrake); `node simtraffic.mjs` measures whether traffic stays on asphalt and obeys signals; `node simoff.mjs` does the same for race opponents; `node simrace.mjs [event ids]` races the AI round every event without graphics; `node startcheck.mjs` shows how straight and wide every starting grid is; `node simpass.mjs` tests overtaking a slow or parked player; `node simcontact.mjs` rams race cars between walls; `node shot.mjs out.png "<js>"` takes an in-game screenshot with Playwright; `node smoke.mjs` plays through the menus and finishes a race.
 
 Coordinates are metres east (x) and south (z) of 47.2307 N, 16.6218 E.
