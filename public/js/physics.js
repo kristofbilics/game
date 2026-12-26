@@ -14,7 +14,7 @@ export class Vehicle{
     // drivetrain
     const vtop=sp.top/3.6,gt=i=>vtop*Math.pow(i/this.gears,.82);let up=gt(this.gear);if(vf>up*.985&&this.gear<this.gears)this.gear++;else if(this.gear>1&&vf<gt(this.gear-1)*.72)this.gear--;up=gt(this.gear);const r=clamp(av/up,0,1.02);this.rpm+=((ctl.throttle>0&&av<4?.55:Math.max(.13,.12+r*.88))-this.rpm)*Math.min(1,dt*9);
     let thr=ctl.throttle,brk=ctl.brake,fx=0;const rev=vf<1.2&&brk>0&&thr<=0;
-    if(rev){fx=-Math.min(sp.kw*1000*.35/Math.max(2,av),sp.kg*3)*(vf>-9?1:0)*brk;brk=0;}else fx=thr*Math.min(sp.kw*1000*.88*(.62+.38*Math.min(1,this.rpm*1.25))/Math.max(3,av),sp.nm*13/sp.r*.9);
+    if(rev){fx=-Math.min(sp.kw*1000*.35/Math.max(2,av),sp.kg*3)*(vf>-9?1:0)*brk;brk=0;}else fx=thr*Math.min(sp.kw*1000*.88*lerp(sp.pull||1,1,clamp(av/vtop,0,1)**2)*(.62+.38*Math.min(1,this.rpm*1.25))/Math.max(3,av),sp.nm*13/sp.r*.9);
     if(vf<-.5&&thr>0){fx+=sp.kg*5*thr;}
     const drv=sp.drive==='a'?1:sp.drive==='r'?.58:.56,lim=mu*N*drv;let spin=0;if(Math.abs(fx)>lim){spin=clamp((Math.abs(fx)-lim)/lim,0,1);fx=Math.sign(fx)*lim*(1-.12*spin);}
     const bf=brk*mu*N*.94,hb=ctl.hand?mu*N*.28:0;const dec=(bf+hb)*(av>.3?Math.sign(vf):vf*3);const roll=sp.kg*g*(off<.9?.055:.012)*(av>.2?Math.sign(vf):vf*4)+this.drag*vf*av+(thr<.05?sp.kg*.35*clamp(vf/4,-1,1):0);
