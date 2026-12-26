@@ -1,5 +1,5 @@
 // Builds one 500 m tile at a time: buildings, roads, ground areas, trees, furniture, collision.
-import {loadBin,decodeHeight,heightFn,decodeRoads,hash,rngFrom,HALF,CN,CS,TILE,PACK,fetchBytes,parseBin} from './util.js';
+import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,hash,rngFrom,HALF,CN,CS,TILE,PACK,fetchBytes,parseBin} from './util.js';
 import {tri,hip,clipHalf,obb,offset,area} from './roofs.js';
 let H,h,C,R,segIdx,segOff,packs=new Map(),deg,dirs,towns=[];
 const NT=128;
@@ -7,9 +7,11 @@ const cls=(x,z)=>C[Math.min(CN-1,Math.max(0,(z+HALF)/CS|0))*CN+Math.min(CN-1,Mat
 const tileOf=(x,z)=>Math.min(NT-1,Math.max(0,(z+HALF)/TILE|0))*NT+Math.min(NT-1,Math.max(0,(x+HALF)/TILE|0));
 
 const ptAt=(e,s)=>{let i=R.off[e];const q=R.off[e+1]-1;while(i<q-1&&R.S[i+1]<s)i++;const l=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i])||1,f=Math.max(0,Math.min(1,(s-R.S[i])/l));return[R.X[i]+(R.X[i+1]-R.X[i])*f,R.Z[i]+(R.Z[i+1]-R.Z[i])*f,(R.X[i+1]-R.X[i])/l,(R.Z[i+1]-R.Z[i])/l,R.Y[i]];};
+let WA,WT;
 async function init({base,cn}){
   let done=0; const pr=n=>{done+=n;postMessage({t:'progress',n:done});};
-  const [sj,hb,cb,rb,pj]=await Promise.all([fetch(base+'data/signs.json').then(r=>r.json()),loadBin(base+'data/height.bin',pr),loadBin(base+'data/class.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json())]);
+  const [sj,hb,cb,rb,pj,wb]=await Promise.all([fetch(base+'data/signs.json').then(r=>r.json()),loadBin(base+'data/height.bin',pr),loadBin(base+'data/class.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json()),loadBin(base+'data/water.bin',pr)]);
+  WA=decodeWater(wb); WT=WA.index(TILE);
   H=decodeHeight(hb); h=heightFn(H); C=cb.c; R=decodeRoads(rb); towns=pj.towns.filter(t=>t[1]<=3); init.tiles=new Set(pj.tiles.map(t=>t.join('_'))); init.base=base;
   const cnt=new Uint32Array(NT*NT+1),each=f=>{for(let e=0;e<R.ne;e++)for(let i=R.off[e];i<R.off[e+1]-1;i++)f(e,i,tileOf((R.X[i]+R.X[i+1])/2,(R.Z[i]+R.Z[i+1])/2));};
   each((e,i,t)=>cnt[t+1]++); for(let i=0;i<NT*NT;i++)cnt[i+1]+=cnt[i]; segOff=cnt.slice(); segIdx=new Uint32Array(cnt[NT*NT]*2); const f=cnt.slice(); each((e,i,t)=>{const k=f[t]++;segIdx[k*2]=e;segIdx[k*2+1]=i;});
@@ -123,11 +125,13 @@ const inPoly=(rs,x,z)=>{let c=false;for(const r of rs)for(let i=0,j=r.length-1;i
 
 // null when (x,z) is clear of every carriageway, otherwise the point just off the right-hand kerb of the closest one
 function kerb(tx,tz,x,z,m){let b=null,bd=1e9;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const X=tx+u,Z=tz+v;if(X<0||Z<0||X>=NT||Z>=NT)continue;const t=Z*NT+X;for(let k=segOff[t];k<segOff[t+1];k++){const e=segIdx[k*2],i=segIdx[k*2+1];if(R.cls[e]>7&&R.cls[e]!==12)continue;const ax=R.X[i],az=R.Z[i],dx=R.X[i+1]-ax,dz=R.Z[i+1]-az,l=dx*dx+dz*dz||1e-6,q=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),d=Math.hypot(x-ax-dx*q,z-az-dz*q),hw=R.wid[e]/20;if(d<hw+m&&d-hw<bd){bd=d-hw;const L=Math.sqrt(l);b=[ax+dx*q-dz/L*(hw+1.4),az+dz*q+dx/L*(hw+1.4)];}}}return b;}
+// is the point on the carriageway of a road other than e?
+function nearest(x,z,e){const a=tileOf(x,z);for(let k=segOff[a];k<segOff[a+1];k++){const q=segIdx[k*2],i=segIdx[k*2+1];if(q===e||R.cls[q]>7)continue;const dx=R.X[i+1]-R.X[i],dz=R.Z[i+1]-R.Z[i],t=Math.max(0,Math.min(1,((x-R.X[i])*dx+(z-R.Z[i])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-R.X[i]-dx*t,z-R.Z[i]-dz*t)<R.wid[q]/20+.2)return true;}return false;}
 async function build(tx,tz){
   const ox=tx*TILE-HALF+TILE/2,oz=tz*TILE-HALF+TILE/2,W={ox,oz,col:[],colY:[],elev:[]},px=tx>>3,pz=tz>>3,cell=(tz&7)*8+(tx&7),p=await pack(px,pz);
   const g=new Geo(),f=new Geo(),w=new Geo(),trees=[],furn=[],cars=[],N=260,occ=new Uint8Array(N*N),oi=(x,z)=>{const a=(x-ox+260)/2|0,b=(z-oz+260)/2|0;return a<0||b<0||a>=N||b>=N?-1:b*N+a;};
   // occupancy from roads around
-  for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const X=tx+a,Z=tz+b;if(X<0||Z<0||X>=NT||Z>=NT)continue;const t=Z*NT+X; for(let k=segOff[t];k<segOff[t+1];k++){const e=segIdx[k*2],i=segIdx[k*2+1],hw=R.wid[e]/20+(R.cls[e]<8?2.6:1.2)+R.Y[i]*1.3,L=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i]),n=Math.ceil(L/1.5)||1,cw=(R.wid[e]/20+.5)**2; for(let q=0;q<=n;q++){const x=R.X[i]+(R.X[i+1]-R.X[i])*q/n,z=R.Z[i]+(R.Z[i+1]-R.Z[i])*q/n;for(let v=-hw;v<=hw;v+=1.9)for(let u=-hw;u<=hw;u+=1.9)if(u*u+v*v<=hw*hw){const j=oi(x+u,z+v);if(j>=0)occ[j]|=R.cls[e]<=7&&u*u+v*v<=cw?9:1;}}}}
+  for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const X=tx+a,Z=tz+b;if(X<0||Z<0||X>=NT||Z>=NT)continue;const t=Z*NT+X; for(let k=segOff[t];k<segOff[t+1];k++){const e=segIdx[k*2],i=segIdx[k*2+1],hw=R.wid[e]/20+(R.cls[e]<8?2.6:1.2)+R.Y[i]*1.3,L=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i]),n=Math.ceil(L/1.5)||1,cw=(R.wid[e]/20+.5)**2; for(let q=0;q<=n;q++){const x=R.X[i]+(R.X[i+1]-R.X[i])*q/n,z=R.Z[i]+(R.Z[i+1]-R.Z[i])*q/n;for(let v=-hw;v<=hw;v+=1.9)for(let u=-hw;u<=hw;u+=1.9)if(u*u+v*v<=hw*hw){const j=oi(x+u,z+v);if(j>=0)occ[j]|=(R.cls[e]<=7&&u*u+v*v<=cw?9:1)|(R.cls[e]<=10&&u*u+v*v<=cw&&R.Y[i]<.6?16:0);}}}}
   if(p){const dx=p.ox-ox,dz=p.oz-oz;
     for(const i of p.cB[cell]){building(g,p,i,W); const r=p.B[i][0];
       if((p.bs[i]&15)===OLD&&p.bm[i]===0){let q=area(r)>0?r:r.slice().reverse();q=offset(q,-4.2);const T=tri(q);const ids=q.map(v=>{const X=v[0]+p.ox,Z=v[1]+p.oz;return f.v(v[0]+dx,h(X,Z)+.008,v[1]+dz,0,1,0,X-ox,Z-oz,[0,0,0],[14,0,0,0],0,0);});for(const t of T){const[a,b,c]=t.map(k=>q[k]),s=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);s>0?f.t(ids[t[0]],ids[t[2]],ids[t[1]]):f.t(ids[t[0]],ids[t[1]],ids[t[2]]);}let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const v of q){a0=Math.min(a0,v[0]);a1=Math.max(a1,v[0]);b0=Math.min(b0,v[1]);b1=Math.max(b1,v[1]);}for(let x=a0;x<=a1;x+=1.9)for(let z=b0;z<=b1;z+=1.9){const j=oi(x+p.ox,z+p.oz);if(j>=0&&!occ[j]&&inPoly([q],x,z))occ[j]|=4;}}let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of r){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);} for(let x=x0-2;x<=x1+2;x+=1.9)for(let z=z0-2;z<=z1+2;z+=1.9){const j=oi(x+p.ox,z+p.oz);if(j>=0&&!(occ[j]&2)&&(inPoly([r],x,z)||inPoly([r],x+1.8,z)||inPoly([r],x-1.8,z)||inPoly([r],x,z+1.8)||inPoly([r],x,z-1.8)))occ[j]|=2;}}
@@ -160,6 +164,19 @@ async function build(tx,tz){
     if(R.U[i]&&R.U[i+1])for(let s=Math.ceil(s0/36)*36;s<s0+L;s+=36){if(s<8||s>R.len[e]-8)continue;const x=R.X[i]+dx*(s-s0),z=R.Z[i]+dz*(s-s0),X=x-dz*(hw+1.75),Z=z+dx*(hw+1.75),j=oi(X,Z);if(j>=0&&occ[j]&2)continue;furn.push(4,X,h(X,Z),Z,Math.atan2(-dx,-dz)+Math.PI);}
     if(c<=4&&R.U[i]!==R.U[i+1]){const inw=R.U[i+1]?1:-1,x=R.X[i]+dx*L/2,z=R.Z[i]+dz*L/2;let run=0;for(let q=i+(inw>0?1:0);q>=R.off[e]&&q<R.off[e+1]&&R.U[q];q+=inw)run=Math.abs(R.S[q]-s0);let b=null,bd=2500;for(const t of towns){const d=Math.hypot(t[2]-x,t[3]-z);if(d<bd){bd=d;b=t;}}if(b&&run>60){const X=x-dz*inw*(hw+1.8),Z=z+dx*inw*(hw+1.8);(W.town||=[]).push([X-ox,h(X,Z),Z-oz,-dx*inw,-dz*inw,b[0]]);}}
   }
+  // rivers and streams: water ribbon between low banks; it dives under roads that have no bridge, and passes below those that do
+  for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)for(const i of WT.get((tx+a)+'_'+(tz+b))||[]){const hw=WA.W[i],r=hw+1.6,own=!a&&!b,L=Math.hypot(WA.X[i+1]-WA.X[i],WA.Z[i+1]-WA.Z[i]),n=Math.ceil(L/2)||1,at=(t,u)=>[WA.X[i]+(WA.X[i+1]-WA.X[i])*t+(WA.NX[i]+(WA.NX[i+1]-WA.NX[i])*t)*u,WA.Z[i]+(WA.Z[i+1]-WA.Z[i])*t+(WA.NZ[i]+(WA.NZ[i+1]-WA.NZ[i])*t)*u];
+    const ok=[],bk=[];for(let q=0;q<n;q++){let o=0;for(let u=-hw;u<=hw+.01;u+=Math.max(.9,hw/3)){const c=at((q+.5)/n,u),j=oi(c[0],c[1]);if(j>=0)o|=occ[j];}ok.push(!(o&18));bk.push(!(o&19));}
+    if(own){const wide=Math.max(1,Math.ceil(hw/5)),run=(F,f)=>{for(let q=0;q<n;){if(!F[q]){q++;continue;}let e=q;while(e<n&&F[e])e++;f(q/n,e/n);q=e;}};
+      run(ok,(t0,t1)=>{for(let k=0;k<wide;k++){const u0=-hw+2*hw*k/wide,u1=-hw+2*hw*(k+1)/wide,v=[[t0,u0],[t0,u1],[t1,u1],[t1,u0]].map(([t,u])=>{const c=at(t,u);return w.v(c[0]-ox,h(c[0],c[1])+.05,c[1]-oz,0,1,0,c[0]-ox,c[1]-oz,[0,0,0],[5,0,0,0],0,0);}),A=at(t0,u0),B=at(t0,u1),C2=at(t1,u1),up=(B[1]-A[1])*(C2[0]-A[0])-(B[0]-A[0])*(C2[1]-A[1])>0;if(up){w.t(v[0],v[1],v[2]);w.t(v[0],v[2],v[3]);}else{w.t(v[0],v[2],v[1]);w.t(v[0],v[3],v[2]);}}});
+      const top=hw>2.5?.34:.17,sp=hw>2.5?1:.55,sh=hash(WA.L[i],7)*8;run(bk,(t0,t1)=>{for(const s of[-1,1]){const p=(t,u,y)=>{const c=at(t,s*u);return[c[0]-ox,h(c[0],c[1])+y,c[1]-oz];};g.poly([p(t0,hw-.1,.03),p(t0,hw+sp*.6,top),p(t1,hw+sp*.6,top),p(t1,hw-.1,.03)],[104+sh,92+sh,66],[PLAIN,0,0,0]);g.poly([p(t0,hw+sp*.6,top),p(t0,hw+sp*2.4,-.04),p(t1,hw+sp*2.4,-.04),p(t1,hw+sp*.6,top)],[88+sh,104+sh,56],[PLAIN,0,0,0]);}});}
+    for(let q=0;q<=n;q++)for(let u=-r;u<=r;u+=1.5){const c=at(q/n,u),j=oi(c[0],c[1]);if(j>=0)occ[j]|=4;}}
+  // railings where a road crosses a stream at ground level
+  for(const i of WT.get(tx+'_'+tz)||[]){const hw=WA.W[i];if(hw<1||WA.L[i]!==WA.L[i+1])continue;const ax=WA.X[i],az=WA.Z[i],bx=WA.X[i+1]-ax,bz=WA.Z[i+1]-az,bl=Math.hypot(bx,bz)||1;
+    for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const X=tx+a,Z=tz+b;if(X<0||Z<0||X>=NT||Z>=NT)continue;const t=Z*NT+X;for(let k=segOff[t];k<segOff[t+1];k++){const e=segIdx[k*2],s=segIdx[k*2+1];if(R.cls[e]>6||R.Y[s]>.3||R.Y[s+1]>.3)continue;const px=R.X[s],pz=R.Z[s],dx=R.X[s+1]-px,dz=R.Z[s+1]-pz,D=dx*bz-dz*bx,l=Math.hypot(dx,dz);if(Math.abs(D)<.35*l*bl)continue;const q=((ax-px)*bz-(az-pz)*bx)/D,r=((ax-px)*dz-(az-pz)*dx)/D;if(q<0||q>=1||r<0||r>=1)continue;
+      const u=[dx/l,dz/l],sn=Math.abs(D)/l/bl,cs=(dx*bx+dz*bz)/l/bl/(D>0?sn:-sn),o=R.wid[e]/20+.45,H=Math.min(12,hw/sn+1.2),cx=px+dx*q,cz=pz+dz*q;for(const sd of[-1,1]){const mx=cx-u[1]*o*sd+u[0]*o*sd*cs*-1,mz=cz+u[0]*o*sd+u[1]*o*sd*cs*-1;let bad=false;for(let v=-H;v<=H;v+=1){const j=oi(mx+u[0]*v,mz+u[1]*v);if(j<0||occ[j]&10&&Math.abs(v)<H){const n=nearest(mx+u[0]*v,mz+u[1]*v,e);if(j<0||occ[j]&2||n)bad=true;}}if(bad)continue;
+        const y0=h(mx-u[0]*H,mz-u[1]*H),y1=h(mx+u[0]*H,mz+u[1]*H),n=Math.max(2,Math.round(H*2/2)),yy=Math.max((y0+y1)/2,h(mx,mz)),C=[mx-ox,mz-oz];box(g,C,u,H,.16,Math.min(y0,y1)-.6,yy+.22,[168,166,158],[PLAIN,0,0,0]);box(g,C,u,H,.04,yy+.92,yy+1.02,[92,104,112],[PLAIN,0,0,0]);box(g,C,u,H,.025,yy+.56,yy+.62,[92,104,112],[PLAIN,0,0,0]);for(let v=0;v<=n;v++){const w2=-H+.06+(H*2-.12)*v/n;box(g,[C[0]+u[0]*w2,C[1]+u[1]*w2],u,.05,.05,yy+.2,yy+1.02,[92,104,112],[PLAIN,0,0,0]);}
+        W.col.push(mx-u[0]*H,mz-u[1]*H,mx+u[0]*H,mz+u[1]*H);}}}}
   // vegetation
   const st=8.6,G=Math.ceil(TILE/st); for(let a=0;a<G;a++)for(let b=0;b<G;b++){const ga=tx*G+a,gb=tz*G+b,x=tx*TILE-HALF+(a+hash(ga,gb,1))*st,z=tz*TILE-HALF+(b+hash(ga,gb,2))*st,c=cls(x,z),r=hash(ga,gb,3); let pr=c===2?.86:c===3?.17:c===9?.16:c===10?.5:c===0?.022:c===11?.12:c===5?.03:c===1?.0015:0; if(r>pr)continue; const j=oi(x,z); if(j<0||occ[j])continue;
     const y=h(x,z),hi=y>430?.5:.12,q=hash(ga,gb,4); let k=c===10?2:c===3?(q<.45?2:q<.55?1:0):c===2?(q<hi?1:0):q<.1?1:q<.2?2:0; trees.push(x,y,z,k===2?.7+hash(ga,gb,5)*.8:(c===2?.95:.62)+hash(ga,gb,5)*.45,k,hash(ga,gb,6));}

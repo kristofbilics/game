@@ -29,6 +29,11 @@ export const rngFrom=s=>{let a=s*4294967296|0; return()=>{a=a+0x6D2B79F5|0; let 
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 export const angDiff=(a,b)=>{let d=(a-b)%(2*Math.PI); if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return d;};
 // Expand roads.bin into absolute float coordinates + node adjacency.
+// river and stream centre lines, resampled to at most 10 m with mitred side vectors; seg(cell size) indexes the pieces by square
+const round1=P=>{const o=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],m=Math.min(.25,6/(Math.hypot(b[0]-a[0],b[1]-a[1])||1));if(i)o.push([a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m]);if(i<P.length-2)o.push([b[0]-(b[0]-a[0])*m,b[1]-(b[1]-a[1])*m]);}o.push(P[P.length-1]);return o;};
+export function decodeWater(B){const X=[],Z=[],NX=[],NZ=[],W=[],L=[],off=[0];let k=0;for(let l=0;l<B.n.length;l++){let x=B.x0[l*2],z=B.x0[l*2+1];let K=[[x/10,z/10]];for(let i=1;i<B.n[l];i++){x+=B.dx[k];z+=B.dz[k++];K.push([x/10,z/10]);}K=round1(K);if(B.w[l]>25)K=round1(K);const P=[K[0]];for(let i=1;i<K.length;i++){const a=P[P.length-1],[X1,Z1]=K[i],d=Math.hypot(X1-a[0],Z1-a[1]),n=Math.ceil(d/10)||1;for(let q=1;q<=n;q++)P.push([a[0]+(X1-a[0])*q/n,a[1]+(Z1-a[1])*q/n]);}
+  for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[Math.min(P.length-1,i+1)],u=Math.hypot(b[0]-a[0],b[1]-a[1])||1e9,v=Math.hypot(c[0]-b[0],c[1]-b[1])||1e9;let tx=(b[0]-a[0])/u+(c[0]-b[0])/v,tz=(b[1]-a[1])/u+(c[1]-b[1])/v;const m=Math.hypot(tx,tz)||1;X.push(b[0]);Z.push(b[1]);NX.push(-tz/m);NZ.push(tx/m);W.push(B.w[l]/10);L.push(l);}off.push(X.length);}
+  const D={X,Z,NX,NZ,W,L,off,name:l=>B.meta.names[B.nm[l]]};D.index=cs=>{const M=new Map();for(let i=0;i<X.length-1;i++){if(L[i]!==L[i+1])continue;const q=Math.floor(((X[i]+X[i+1])/2+HALF)/cs)+'_'+Math.floor(((Z[i]+Z[i+1])/2+HALF)/cs),l=M.get(q);l?l.push(i):M.set(q,[i]);}return M;};return D;}
 export function decodeRoads(R){
   const ne=R.a.length,np=R.dx.length,X=new Float32Array(np),Z=new Float32Array(np),S=new Float32Array(np),Y=new Float32Array(np),U=new Uint8Array(np),len=new Float32Array(ne);
   for(let e=0;e<ne;e++){let x=R.sx[e],z=R.sz[e],s=0; for(let i=R.off[e];i<R.off[e+1];i++){x+=R.dx[i];z+=R.dz[i];X[i]=x/10;Z[i]=z/10; if(i>R.off[e])s+=Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]); S[i]=s; Y[i]=(R.lift[i]&127)/10; U[i]=R.lift[i]>>7;} len[e]=s;}

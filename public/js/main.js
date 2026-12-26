@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import {World} from './world.js';import {Nav,pathAt,pathProject} from './nav.js';import {Vehicle} from './physics.js';import {Traffic,Racer} from './traffic.js';
-import {CarModel,CARS,carById} from './cars.js';import {MapTiles,drawMini} from './map.js';import {Sound} from './audio.js';import {U,skyMaterial} from './materials.js';import {clamp,lerp,angDiff} from './util.js';import {UI} from './ui.js';import {Signs,Controls} from './signs.js';
+import {CarModel,CARS,carById} from './cars.js';import {MapTiles,drawMini} from './map.js';import {Sound} from './audio.js';import {U,skyMaterial} from './materials.js';import {clamp,lerp,angDiff} from './util.js';import {UI} from './ui.js';import {contacts} from './contact.js';import {Signs,Controls} from './signs.js';
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('szd.'+k);return v===null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem('szd.'+k,JSON.stringify(v));}catch{}}};
 const Q={low:{view:1100,treeNear:55,treeFar:380,shadow:1024,sr:70,pr:1},medium:{view:1600,treeNear:85,treeFar:650,shadow:2048,sr:95,pr:1.25},high:{view:2300,treeNear:120,treeFar:950,shadow:4096,sr:140,pr:1.75}};
@@ -70,7 +70,7 @@ class Game{
   tick(dt,raw=dt){const v=this.v;this.adapt(raw);if(this.ui.garage){this.ui.garage.render(dt);this.sound.update(v,false);return;}U.uTime.value+=dt;const run=this.mode==='drive'&&!this.paused;
     if(!this.paused)this.w.sigT=this.signs.t;this.signs.update(this.paused?0:dt,this.cam.position.x,this.cam.position.z);
     if(run){const c=this.control(),R=this.race;const hold=R&&(R.state==='load'||R.state==='count');if(hold){this.rev=c.throttle;v.rpm=lerp(v.rpm,.15+.6*c.throttle,dt*6);v.vx=v.vz=0;v.brake=true;v.thr=c.throttle;}else{const k=R&&R.state==='done'?{throttle:0,brake:.45,steer:c.steer,hand:false}:c;if(k!==c&&v.fwd<1)k.brake=0;const others=R?[...R.r,...this.traffic.list]:this.traffic.list,n=Math.max(1,Math.ceil(dt*120));for(let i=0;i<n;i++)v.step(dt/n,k,others);}
-      if(R){const all=[this.pa(),...R.r,...this.traffic.list];for(const r of R.r){r.update(dt,all,R.state!=='load'&&R.state!=='count'&&!r.done,r.s-R.s);r.sync();}this.raceTick(dt);if(this.race)this.drawRaceMeshes();}else this.navTick();
+      if(R){const all=[this.pa(),...R.r,...this.traffic.list];for(const r of R.r)r.update(dt,all,R.state!=='load'&&R.state!=='count'&&!r.done,r.s-R.s);contacts(v,R.r,this.traffic.list,this.w);for(const r of R.r)r.sync();this.raceTick(dt);if(this.race)this.drawRaceMeshes();}else this.navTick();
       const cd=this.cam.getWorldDirection(this.cd||=new THREE.Vector3());this.traffic.update(dt,this.pa(),R?R.r:[],cd,S.traffic>0&&(!R||R.o.traffic));this.events3d();}
     this.sync();this.camera(dt);this.cam.updateMatrixWorld();this.sky.position.copy(this.cam.position);this.w.update(this.cam,run?{x:v.vx,z:v.vz}:null);this.shadow();this.sound.update(v,run);if(!this.ui.covers()){this.r.info.reset();this.r.render(this.scene,this.cam);}if(this.mode==='drive')this.hud(dt);this.ui.frame();}
   pa(){const v=this.v,p=this._pa||={};p.x=v.x;p.z=v.z;p.y=v.y;p.vx=v.vx;p.vz=v.vz;p.yaw=v.yaw;p.hl=v.hl;p.hw=v.sp.W/2;p.kg=v.sp.kg;return p;}

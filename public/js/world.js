@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import {loadBin,decodeHeight,heightFn,decodeRoads,fetchBytes,HALF,CELL,GN,CN,CS,TILE,hash,clamp} from './util.js';
+import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,fetchBytes,HALF,CELL,GN,CN,CS,TILE,hash,clamp} from './util.js';
 import * as M from './materials.js';
 const KEY=(x,z)=>((x+HALF)/25|0)*4096+((z+HALF)/25|0);
 export class World{
@@ -8,11 +8,13 @@ export class World{
     let tot=0;const pr=n=>{tot+=n;prog(tot);}; const w=this.worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'}); let wd=0;
     const ready=new Promise((ok,no)=>{w.onmessage=e=>{const m=e.data;if(m.t==='progress'){prog(tot+m.n);wd=m.n;}else if(m.t==='ready')ok();else if(m.t==='error'){console.error('worker',m.m);no(new Error(m.m));}else if(m.t==='tile')this.inbox.push(m);};w.onerror=e=>no(new Error('worker: '+e.message));});
     w.postMessage({t:'init',base});
-    const[hb,cb,rb,pl,img]=await Promise.all([loadBin(base+'data/height.bin'),loadBin(base+'data/class.bin'),loadBin(base+'data/roads.bin'),fetch(base+'data/places.json').then(r=>r.json()),fetchBytes(base+'data/sat.jpg',pr).then(b=>createImageBitmap(new Blob([b],{type:'image/jpeg'})))]);
-    this.H=decodeHeight(hb);this.h=heightFn(this.H);this.C=cb.c;this.G=decodeRoads(rb);this.places=pl; this.satImg=img; this.tileSet=new Set(pl.tiles.map(t=>t.join('_')));
+    const[hb,cb,rb,wb,pl,img]=await Promise.all([loadBin(base+'data/height.bin'),loadBin(base+'data/class.bin'),loadBin(base+'data/roads.bin'),loadBin(base+'data/water.bin'),fetch(base+'data/places.json').then(r=>r.json()),fetchBytes(base+'data/sat.jpg',pr).then(b=>createImageBitmap(new Blob([b],{type:'image/jpeg'})))]);
+    this.H=decodeHeight(hb);this.h=heightFn(this.H);this.C=cb.c;this.G=decodeRoads(rb);this.places=pl; this.water=decodeWater(wb); this.wIx=this.water.index(50); this.satImg=img; this.tileSet=new Set(pl.tiles.map(t=>t.join('_')));
     await ready; this.buildGrid(); this.initTerrain(img); this.initVeg(); this.matB=M.buildingMaterial();this.matF=M.flatMaterial();this.matW=M.waterMaterial();
   }
   cls(x,z){return this.C[clamp((z+HALF)/CS|0,0,CN-1)*CN+clamp((x+HALF)/CS|0,0,CN-1)];}
+  // true inside a river or stream channel (lakes and other water areas are land-cover class 6)
+  inWater(x,z){const W=this.water;if(!W)return false;const a=Math.floor((x+HALF)/50),b=Math.floor((z+HALF)/50);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)for(const k of this.wIx.get((a+i)+'_'+(b+j))||[]){const dx=W.X[k+1]-W.X[k],dz=W.Z[k+1]-W.Z[k],t=clamp(((x-W.X[k])*dx+(z-W.Z[k])*dz)/(dx*dx+dz*dz||1e-6),0,1);if(Math.hypot(x-W.X[k]-dx*t,z-W.Z[k]-dz*t)<W.W[k])return true;}return false;}
   // nearest-road lookup grid over drivable segments
   buildGrid(){const G=this.G,n=1024,cs=62.5,cnt=new Uint32Array(n*n+1),it=f=>{for(let e=0;e<G.ne;e++)if(G.cls[e]<=9)for(let i=G.off[e];i<G.off[e+1]-1;i++){const L=Math.hypot(G.X[i+1]-G.X[i],G.Z[i+1]-G.Z[i]),k=Math.max(1,Math.ceil(L/45));let p=-1;for(let q=0;q<=k;q++){const c=((G.Z[i]+(G.Z[i+1]-G.Z[i])*q/k+HALF)/cs|0)*n+((G.X[i]+(G.X[i+1]-G.X[i])*q/k+HALF)/cs|0);if(c!==p)f(c,e,i);p=c;}}};
     it(c=>cnt[c+1]++);for(let i=0;i<n*n;i++)cnt[i+1]+=cnt[i];this.gOff=cnt.slice();this.gE=new Uint32Array(cnt[n*n]);this.gI=new Uint32Array(cnt[n*n]);const f=cnt.slice();it((c,e,i)=>{this.gE[f[c]]=e;this.gI[f[c]++]=i;});}
