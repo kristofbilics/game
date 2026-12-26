@@ -1,0 +1,11 @@
+{
+  // Cloudflare (free plan): the game page and the rooms for playing with friends at one address
+  "name": "game",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" },
+  // other web pages that may use the rooms; add more with commas
+  "vars": { "ORIGINS": "https://kristofbilics.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "DriveRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DriveRoom"] }]
+}

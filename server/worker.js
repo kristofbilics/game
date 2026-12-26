@@ -9,4 +9,4 @@ export class DriveRoom extends DurableObject{
     return new Response(null,{status:101,webSocket:client});}
 }
 const local=o=>/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
-export default{fetch(req,env){const u=new URL(req.url),m=u.pathname.match(/^\/room\/([A-Z0-9]{4,8})$/),o=req.headers.get('origin')||'';if(!m)return new Response('Savaria Drive room server is running.');if(req.headers.get('upgrade')!=='websocket')return new Response('WebSocket only',{status:426});if(!local(o)&&!(env.ORIGINS||'').split(',').includes(o))return new Response('Not allowed from this site',{status:403});return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);}};
+export default{fetch(req,env){const u=new URL(req.url),m=u.pathname.match(/^\/room\/([A-Z0-9]{4,8})$/),o=req.headers.get('origin')||'';if(!m)return new Response('Savaria Drive room server is running.');if(req.headers.get('upgrade')!=='websocket')return new Response('WebSocket only',{status:426});if(o!==u.origin&&!local(o)&&!(env.ORIGINS||'').split(',').includes(o))return new Response('Not allowed from this site',{status:403});return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);}};

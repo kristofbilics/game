@@ -4,14 +4,15 @@ Passes messages between up to 8 browsers per room. It stores nothing and runs on
 
 ## Set it up once
 
+`wrangler.jsonc` in the main folder runs the game page and the rooms as one Cloudflare Worker called `game`.
+
 1. Create a free account at https://dash.cloudflare.com/sign-up (choose the Free plan).
-2. Click the button, connect GitHub when asked and confirm the suggested settings.
+2. Under Workers & Pages, create an application from this GitHub repository with the name `game`. Leave the build command empty; the deploy command is `npx wrangler deploy`.
+3. Put the address it shows into `public/js/config.js` as `ROOM_SERVER` and push to `main`. Later pushes to `main` update it by themselves.
 
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kristofbilics/game/tree/main/server)
-3. Copy the address it shows, for example `https://savaria-rooms.your-name.workers.dev`. Opening it should say "Savaria Drive room server is running."
-4. Put that address into `public/js/config.js` as `ROOM_SERVER` and push to `main`.
+Only the Worker's own page and the pages listed under `ORIGINS` in `wrangler.jsonc` may use the rooms.
 
-Only pages listed under `ORIGINS` in `wrangler.jsonc` may use the server.
+To run the rooms alone, without the game page, deploy this folder instead (`npx wrangler deploy` in here); it has its own `wrangler.jsonc`.
 
 ## Without any account
 
