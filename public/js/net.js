@@ -82,7 +82,7 @@ export class Net{
   tick(dt){if(!this.on)return;const g=this.g,t=this.clock()-LATE,now=performance.now();for(const p of this.peers.values())p.pose(t,dt);for(const[k,c]of this.npcs){if(now-c.seen>600||!this.peers.has(c.owner))this.npcs.delete(k);else c.pose(t,dt,g.w);}
     this.acc+=dt;const R=g.race,v=g.v,near=[...this.peers.values()].filter(p=>!p.away&&p.live),own=near.length?g.traffic.list.filter(c=>near.some(p=>Math.hypot(p.x-c.x,p.z-c.z)<480)):[],run=R&&R.net&&R.own&&R.r.length&&this.peers.size;if(!this.peers.size||this.acc<(v.speed<.2&&!own.length&&!run&&!R?.5:1/12))return;this.acc=Math.min(this.acc%(1/12),.03);this.seq++;
     const a=[r2(v.x),r2(v.z),r2(v.yaw%6.283185),r2(v.vx),r2(v.vz),r2(v.y),r2(v.pitch+v.dp),r2(v.roll),r2(v.steer),(v.brake?1:0)+(g.lights||g.night>.2?2:0),R?r1(R.s):0],N=own.length&&this.seq%2?own.map(c=>[c.id,TYPES.findIndex(q=>q[0]===c.sp.id),r1(c.x),r1(c.y),r1(c.z),r2(c.yaw%6.283185),r1(c.v),c.braking?1:0,c.col.getHex(),c.pn]):0,C=run?R.r.map(c=>[r2(c.x),r2(c.z),r2(c.yaw%6.283185),r1(c.v),r2(c.steer),r1(c.s),c.braking?1:0,c.done?r2(c.done):0]):0;
-    if(this.ws.bufferedAmount<20000)this.ws.send(JSON.stringify([Math.round(this.clock()),a,N,C]));}
+    if(this.ws.readyState===1&&this.ws.bufferedAmount<20000)this.ws.send(JSON.stringify([Math.round(this.clock()),a,N,C]));}
   racers(){const R=this.g.race;return R&&R.net?[...this.peers.values()].filter(p=>p.race===R.net):[];}
   visible(){return[...this.peers.values()].filter(p=>p.live);}
 }
