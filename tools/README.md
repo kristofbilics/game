@@ -6,7 +6,8 @@ The game ships with prebuilt data in `public/data`. To rebuild it, set `MAP_SRC`
 2. `fetch_elevation.py` builds the height grid from AWS Terrain Tiles.
 3. `fetch_satellite.py` builds the Copernicus Sentinel-2 colour image used to read roof and field colours.
 4. `build_roads.py`, `build_ground.py`, `build_tiles.py` write the binary packs.
-5. `node build_races.mjs` resolves the event waypoints and writes `races.json`.
+5. `bundle_tiles.py` joins the tile packs into regional files.
+6. `node build_races.mjs` resolves the event waypoints and writes `races.json`.
 
 Python needs numpy, pandas, pyproj, shapely, pyarrow, pillow and rasterio-style readers; see the imports at the top of each script.
 

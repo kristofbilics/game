@@ -7,8 +7,8 @@ export async function fetchBytes(url,onProgress){
   for(;;){const{done,value}=await rd.read(); if(done)break; ch.push(value); n+=value.length; onProgress(value.length);}
   const o=new Uint8Array(n); let p=0; for(const c of ch){o.set(c,p);p+=c.length} return o;
 }
-export async function loadBin(url,onProgress){
-  let b=await fetchBytes(url,onProgress);
+export async function loadBin(url,onProgress){return parseBin(await fetchBytes(url,onProgress));}
+export async function parseBin(b){
   if(b[0]===0x1f&&b[1]===0x8b) b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const n=new DataView(b.buffer,b.byteOffset).getUint32(0,true), h=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))), T={Int8Array,Uint8Array,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array}, o={meta:h.m};
   for(const k in h.a){const[t,off,len]=h.a[k]; o[k]=new T[t](b.buffer,b.byteOffset+4+n+off,len);}

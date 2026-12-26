@@ -1,5 +1,5 @@
 // Builds one 500 m tile at a time: buildings, roads, ground areas, trees, furniture, collision.
-import {loadBin,decodeHeight,heightFn,decodeRoads,hash,rngFrom,HALF,CN,CS,TILE,PACK} from './util.js';
+import {loadBin,decodeHeight,heightFn,decodeRoads,hash,rngFrom,HALF,CN,CS,TILE,PACK,fetchBytes,parseBin} from './util.js';
 import {tri,hip,clipHalf,obb,offset,area} from './roofs.js';
 let H,h,C,R,segIdx,segOff,packs=new Map(),deg,dirs,towns=[];
 const NT=128;
@@ -19,10 +19,12 @@ async function init({base,cn}){
     if(m===2){const E=[];for(let k=R.adjOff[n];k<R.adjOff[n+1];k++)if(R.cls[R.adj[k]]<=9)E.push(R.adj[k]); if(E[0]!==E[1]){const d=E.map(e=>{const s=R.a[e]===n,p=s?R.off[e]:R.off[e+1]-1,q=s?p+1:p-1,l=Math.hypot(R.X[q]-R.X[p],R.Z[q]-R.Z[p])||1;return[(R.X[q]-R.X[p])/l,(R.Z[q]-R.Z[p])/l];}); let x=d[0][0]-d[1][0],z=d[0][1]-d[1][1],l=Math.hypot(x,z); if(l>1.2){dirs[n*2]=x/l;dirs[n*2+1]=z/l;}}}}
   postMessage({t:'ready'},[]);
 }
-async function pack(px,pz){const k=px+'_'+pz; if(!init.tiles.has(k))return null; if(!packs.has(k)){packs.set(k,(async()=>{const p=await loadBin(init.base+'data/t/'+k+'.bin'); p.ox=p.meta.o[0];p.oz=p.meta.o[1];
+const regions=new Map(); // 16 km files, each holding up to 16 packs
+async function region(k,x,z){const g=x+'_'+z;if(!regions.has(g))regions.set(g,fetchBytes(init.base+'data/g/'+g+'.bin').catch(e=>{regions.delete(g);throw e;}));const b=await regions.get(g),n=new DataView(b.buffer,b.byteOffset).getUint32(0,true),[o,l]=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n)))[k];return parseBin(b.subarray(4+n+o,4+n+o+l));}
+async function pack(px,pz){const k=px+'_'+pz; if(!init.tiles.has(k))return null; if(!packs.has(k)){packs.set(k,(async()=>{const p=await region(k,px>>2,pz>>2); p.ox=p.meta.o[0];p.oz=p.meta.o[1];
     const un=(n,r,X,Z)=>{const out=[];let ri=0,vi=0;for(let i=0;i<n.length;i++){const rs=[];for(let j=0;j<n[i];j++){let x=0,z=0;const g=[];for(let c=0;c<r[ri];c++,vi++){x+=X[vi];z+=Z[vi];g.push([x/10,z/10]);}ri++;rs.push(g);}out.push(rs);}return out;};
     p.B=un(p.bn,p.br,p.bx,p.bz); p.A=un(p.an,p.ar,p.ax,p.az); let q=0; p.F=Array.from(p.fr,n=>{const g=[];for(let i=0;i<n;i++,q++)g.push([p.fx[q]/10,p.fz[q]/10]);return g;});
-    const by=(c,m)=>{const o=Array.from({length:64},()=>[]);c.forEach((v,i)=>o[v].push(i));return o;}; p.cB=by(p.bc);p.cA=by(p.ac);p.cP=by(p.pc);p.cF=by(p.fc);p.sg=Array.from({length:64},()=>[]);for(const s of p.meta.s)p.sg[s[0]].push(s); p.lab=new Map(p.meta.l.map(l=>[l[1],l])); return p;})()); if(packs.size>14)packs.delete(packs.keys().next().value);} return packs.get(k);}
+    const by=(c,m)=>{const o=Array.from({length:64},()=>[]);c.forEach((v,i)=>o[v].push(i));return o;}; p.cB=by(p.bc);p.cA=by(p.ac);p.cP=by(p.pc);p.cF=by(p.fc);p.sg=Array.from({length:64},()=>[]);for(const s of p.meta.s)p.sg[s[0]].push(s); p.lab=new Map(p.meta.l.map(l=>[l[1],l])); return p;})().catch(e=>{packs.delete(k);throw e;})); if(packs.size>14)packs.delete(packs.keys().next().value);} return packs.get(k);}
 
 class Geo{constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];this.d=[];this.ix=[];this.k=0;}
   v(x,y,z,nx,ny,nz,u,v,c,info,d0,d1){this.p.push(x,y,z);this.n.push(nx*127|0,ny*127|0,nz*127|0,0);this.uv.push(u,v);this.c.push(c[0],c[1],c[2],255);this.i.push(info[0],info[1],info[2],info[3]);this.d.push(d0,d1);return this.k++;}
