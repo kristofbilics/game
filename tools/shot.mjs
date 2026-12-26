@@ -1,0 +1,8 @@
+// Dev helper: node tools/shot.mjs out.png "<js run in page, may await>" [w h]
+import {createRequire} from 'module';import {spawn} from 'child_process';const {chromium}=createRequire(import.meta.url)('playwright');
+const [,,out,js='',w=1280,h=720]=process.argv,port=9000+Math.floor(Math.random()*900);const sv=spawn('node',[new URL('../server.mjs',import.meta.url).pathname],{env:{...process.env,PORT:port}});await new Promise(r=>sv.stdout.once('data',r));
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});try{const p=await b.newPage({viewport:{width:+w,height:+h}});p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|fonts.g/.test(m.text()+m.location().url))console.log('['+m.type()+']',m.text().slice(0,900));});p.on('pageerror',e=>console.log('[pageerror]',e.stack));await p.route(/fonts\.g/,r=>r.abort());
+await p.goto(`http://localhost:${port}/`);await p.waitForFunction(()=>window.game&&game.ui&&game.ui.cur,null,{timeout:100000});await p.evaluate(()=>{game.testing=1;game.fixedScale=1;
+  window.at=async(x,z,yaw,o={})=>{game.freeRoam();if(o.time)game.setTime(o.time);if(o.free){game.v.reset(x,z,yaw||0);}else game.toRoad(x,z,yaw);game.camInit=true;for(let i=0;i<400&&!game.w.nearReady(game.v.x,game.v.z,o.r||400);i++)await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,o.wait||600));};
+  window.sleep=ms=>new Promise(r=>setTimeout(r,ms));});
+const shots=js.split('@@');for(let i=0;i<shots.length;i++){const v=await p.evaluate(`(async()=>{${shots[i]}})()`);if(v!==undefined)console.log(typeof v==='string'?v:JSON.stringify(v));await p.screenshot({path:shots.length>1?out.replace('.png',i+'.png'):out,timeout:60000});}}finally{await b.close();sv.kill();}
