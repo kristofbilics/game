@@ -61,24 +61,23 @@ for x in load('segment'):
     br=[]
     for f in fl+rf:
         if 'is_bridge' in f['values']: b=f['between'] or [0,1]; br.append((b[0]*L,b[1]*L))
-    ow=0; priv=0
+    owr=[]; priv=0
     for a in x['access_restrictions'] or []:
         w=a['when'] or {}
-        if a['access_type']=='denied' and w.get('heading')=='backward' and not w.get('mode'): ow=1
-        if a['access_type']=='denied' and w.get('heading')=='forward' and not w.get('mode'): ow=2
+        if a['access_type']=='denied' and w.get('heading')=='backward' and not w.get('mode'): owr.append((1,a.get('between') or (0,1)))
+        if a['access_type']=='denied' and w.get('heading')=='forward' and not w.get('mode'): owr.append((2,a.get('between') or (0,1)))
         if a['access_type']=='denied' and not w.get('heading') and not w.get('mode'): priv=1
         if 'as_private' in (w.get('recognized') or []): priv=1
     sp=0
     for s in x['speed_limits'] or []:
         if s['max_speed'] and not s['when']: sp=s['max_speed']['value']
-    link=x['subclass']=='link'; w=WID[cl]
-    if link: w=5.5
-    elif ow and cl==0: w=10
-    elif ow and cl in(1,2,3): w=6.8
-    elif ow and cl==5: w=4.6
-    if x['subclass']=='driveway': w=3
-    for q in x['width_rules'] or []:
-        if 2.5<=q['value']<=20 and cl<9: w=q['value'] if q['value']>3 or cl>=7 else max(w,q['value'])
+    link=x['subclass']=='link'
+    def width(ow):
+        w=5.5 if link else 10 if ow and cl==0 else 6.8 if ow and cl in(1,2,3) else 4.6 if ow and cl==5 else WID[cl]
+        if x['subclass']=='driveway': w=3
+        for q in x['width_rules'] or []:
+            if 2.5<=q['value']<=20 and cl<9: w=q['value'] if q['value']>3 or cl>=7 else max(w,q['value'])
+        return w
     src=[(q['between'] or [0,1],int(q['record_id'][1:].split('@')[0])) for q in (x['sources'] if x['sources'] is not None else []) if (q['record_id'] or '').startswith('w')] if cl<=6 else []
     surf={s['value'] for s in x['road_surface'] or []}
     pav=1 if cl<=7 else 0
@@ -99,6 +98,10 @@ for x in load('segment'):
         ss=[s0]+[s for s in d if s0+0.2<s<s1-0.2]+[s1]
         pts=np.array([at(s) for s in ss]); mid=pts[len(pts)//2]
         if np.hypot(*mid)>R: continue
+        # a one-way rule often covers only part of a segment
+        ow=next((k for k,(u,v_) in owr if u*L-.1<=(s0+s1)/2<=v_*L+.1),0)
+        if not ow: ow=next(({'yes':1,'1':1,'-1':2}.get(OSM[i].get('oneway'),0) for (u,v_),i in src if i in OSM and u*L-.1<=(s0+s1)/2<=v_*L+.1),0)
+        w=width(ow)
         if ow==2: pts=pts[::-1]; c0,c1=c1,c0
         bb=[]
         for a,b in br:

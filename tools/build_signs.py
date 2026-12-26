@@ -282,8 +282,19 @@ for e in DR:
         if v!=pv and v!=dflt(e): C['speed']+=bool(place('sp',e,min(9,LEN[e]*.6),d,str(v)))
 
 # one-way streets and their far ends
+def arm(e):
+    """one of the two short lanes that lead a two-way street round a traffic island at its junction"""
+    if LEN[e]>60: return False
+    for n in(a_[e],b_[e]):
+        if not any(not fl[q]&1 for q in real(n) if q!=e): continue
+        for q in real(n):
+            if q==e or not fl[q]&1 or LEN[q]>60 or out(n,q)==out(n,e): continue
+            u,v=end(e,out(n,e)),end(q,out(n,q))
+            if u!=v and np.hypot(*(at(e,LEN[e] if out(n,e)>0 else 0)-at(q,LEN[q] if out(n,q)>0 else 0)))<60: return True
+    return False
 for e in DR:
     if not fl[e]&1 or fl[e]&(16|32) or not 3<=cls[e]<=6 or e in ring or LEN[e]<14: continue
+    if arm(e): C['island arm']+=1; continue
     for n,d in((a_[e],1),(b_[e],-1)):
         r=[q for q in real(n) if q!=e]
         if not r: continue
