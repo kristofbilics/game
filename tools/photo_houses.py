@@ -1,5 +1,5 @@
 """measure.jsonl -> photo_houses.json: per building (Overture id + centroid) wall Lab, apparent top height at a distance, colour by height, number of photos.
-Colours are divided by the road's colour in the same photo, which removes most of the camera and weather cast; lightness is only partly trusted."""
+Colours are divided by the square root of the road's colour in the same photo: of the strengths tried, that makes repeated photos of one house agree best; lightness is only partly trusted."""
 import json, pickle, collections, numpy as np
 from common import *
 Y=np.array([.2126,.7152,.0722]); M=np.array([[.4124,.3576,.1805],Y,[.0193,.1192,.9505]])
@@ -12,7 +12,7 @@ if __name__=='__main__':
         if 'err' in r or not r['road']: continue
         rd=np.array(r['road']); y=rd@Y; k=y/rd
         if y<.025 or rd[2]>1.75*rd[0] or k.max()/k.min()>2.6: continue          # night or a strongly tinted windscreen
-        np_+=1; g=k*(.2/y)**.5; yr=r['t']/3.156e10+1970
+        np_+=1; g=k**.5*(.2/y)**.5; yr=r['t']/3.156e10+1970
         for w in r['w']:
             if w['bf']<.5 or w['px']<10: continue
             C=[None if c is None else lab(np.clip(np.array(c)*g,0,1.4)) for c in w['C']]; q=[c for c in C[1:3] if c is not None]

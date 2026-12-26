@@ -98,8 +98,10 @@ dens=np.array([len(q) for q in T.query_ball_point(XY,70)])
 import os
 def rgb(L,a,b):
     y=(L+16)/116; f=np.array([y+a/500,y,y-b/200]); x=np.where(f>.2069,f**3,(f-16/116)/7.787)*[.9505,1,1.089]; l=np.clip(np.array([[3.2406,-1.5372,-.4986],[-.9689,1.8758,.0415],[.0557,-.204,1.057]])@x,0,1); c=np.where(l<=.0031308,12.92*l,1.055*l**(1/2.4)-.055); return tuple(int(v*255+.5) for v in c)
-def wallrgb(m): L=min(95,max(50,84+(m[0]-WL)*.55)); k=min(1.7,L/max(m[0],25)); return rgb(L,m[1]*k*.95,m[2]*k*.95)
-def roofrgb(m): L=min(62,max(24,30+(m[0]-30)*.7)); k=L/max(m[0],15); return rgb(L,min(26,m[1]*k),max(-6,min(26,m[2]*k)))
+# walls are measured mostly in shade under a blue sky and roofs mirror it, so both read too cold: plaster is cream, tiles are terracotta
+def wallrgb(m):
+    L=min(95,max(50,84+(m[0]-WL)*.55)); k=min(1.7,L/max(m[0],25))*.95; a,b=(m[1]-.5)*.9,m[2]+5; b*=.8 if b<0 else 1; q=min(1,38/max(1,math.hypot(a,b)*k)); return rgb(L,a*k*q,b*k*q)
+def roofrgb(m): L=min(62,max(24,30+(m[0]-30)*.7)); k=L/max(m[0],15); red=m[1]>6; return rgb(L,min(30,m[1]*k*(1.35 if red else .8)),max(0,min(32,(m[2]+5)*k*(1.4 if red else .8))))
 PH={}; pf=os.path.join(os.path.dirname(os.path.abspath(__file__)),'photo_houses.json')
 for o in (json.load(open(pf)) if os.path.exists(pf) else []): PH[(o[0],o[1],o[2])]=o
 WL=float(np.median([o[4][0] for o in PH.values()])) if PH else 56.
