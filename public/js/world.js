@@ -41,10 +41,9 @@ export class World{
     const st='#8d9296',dk='#3b3f42',wd='#7a624a';
     const lat=(H,w0)=>{const L=[];for(let i=0;i<9;i++){const y=i/9*H,w=w0*(1-i/9*.8)+.25;for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])L.push(box(.13,H/9+.1,.13,a*w/2,y+H/18,b*w/2,st));L.push(box(w,.09,.09,0,y,w/2,st),box(w,.09,.09,0,y,-w/2,st),box(.09,.09,w,w/2,y,0,st),box(.09,.09,w,-w/2,y,0,st));}return L;};
     this.kinds={1:merge([box(.07,2.7,.07,0,1.35,0,dk),box(.5,.5,.05,0,2.6,0,'#1c5fb8'),box(3.2,.08,1.5,2.4,2.4,0,'#5d666b'),box(3.2,2,.05,2.4,1.25,.7,'#a9bcc4'),box(.05,2,1.4,.85,1.25,0,'#a9bcc4'),box(2.2,.07,.4,2.4,.5,.4,wd)]),
-      2:merge([...lat(26,4.2),box(11,.3,.3,0,20,0,st),box(8,.3,.3,0,23.5,0,st)]),3:merge([box(.12,3.4,.12,0,1.7,0,dk),box(.34,1,.26,0,3.2,.1,'#15181a'),box(.2,.2,.04,0,3.52,.25,'#a01410'),box(.2,.2,.04,0,3.2,.25,'#6b5510'),box(.2,.2,.04,0,2.88,.25,'#17a04a')]),
+      2:merge([...lat(26,4.2),box(11,.3,.3,0,20,0,st),box(8,.3,.3,0,23.5,0,st)]),
       4:merge([box(.13,7,.13,0,3.5,0,st),box(.08,.08,1.7,0,7,.8,st),box(.26,.1,.6,0,6.95,1.6,'#d9d6c8')]),5:merge([box(1.7,.07,.45,0,.45,0,wd),box(1.7,.4,.06,0,.75,-.2,wd),box(.08,.45,.4,-.7,.22,0,dk),box(.08,.45,.4,.7,.22,0,dk)]),
-      6:merge([box(.24,8.6,.24,0,4.3,0,'#8b8274'),box(1.7,.12,.12,0,8.2,0,'#6d675d')]),7:merge([...lat(38,3),box(.6,2,.6,0,37,0,'#d8dadb')]),8:merge([box(1.6,24,1.6,0,12,0,'#c9ced1'),box(6,5,6,0,26,0,'#c9ced1'),box(4.4,2,4.4,0,29,0,'#b5bbbf'),box(4,2,4,0,22.7,0,'#b5bbbf')]),
-      9:merge([box(.06,2.6,.06,0,1.3,0,st),box(.62,.62,.04,0,2.4,.05,'#b31217'),box(.5,.12,.05,0,2.4,.06,'#f2f2f2')]),10:merge([box(.06,2.5,.06,0,1.25,0,st),box(.6,.5,.04,0,2.3,.05,'#f2f2f2'),box(.6,.09,.05,0,2.52,.06,'#b31217')])};
+      6:merge([box(.24,8.6,.24,0,4.3,0,'#8b8274'),box(1.7,.12,.12,0,8.2,0,'#6d675d')]),7:merge([...lat(38,3),box(.6,2,.6,0,37,0,'#d8dadb')]),8:merge([box(1.6,24,1.6,0,12,0,'#c9ced1'),box(6,5,6,0,26,0,'#c9ced1'),box(4.4,2,4.4,0,29,0,'#b5bbbf'),box(4,2,4,0,22.7,0,'#b5bbbf')])};
     this.propM=new THREE.MeshLambertMaterial({vertexColors:true}); this.lampGlow=new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
     this.props={};for(const k in this.kinds){const o=new THREE.InstancedMesh(this.kinds[k],this.propM,+k===6?900:700);o.count=0;o.frustumCulled=false;o.castShadow=+k<=5;this.scene.add(o);this.props[k]=o;}
   }
@@ -55,7 +54,7 @@ export class World{
     if(m.signs.length||m.town.length)this.signs(t,m);
     const B=t.bk=new Map(),put=(x,z,v)=>{const q=KEY(x,z);let l=B.get(q);if(!l)B.set(q,l=[]);if(l[l.length-1]!==v)l.push(v);};const cy=new Map();for(let i=0;i<m.colY.length;i+=2)cy.set(m.colY[i],m.colY[i+1]);
     const c=m.col;for(let i=0;i<c.length;i+=4){const s={x0:c[i],z0:c[i+1],x1:c[i+2],z1:c[i+3],y:cy.get(i/4)};const L=Math.hypot(s.x1-s.x0,s.z1-s.z0),n=Math.ceil(L/12)||1;for(let q=0;q<=n;q++)put(s.x0+(s.x1-s.x0)*q/n,s.z0+(s.z1-s.z0)*q/n,s);}
-    const T=m.trees;for(let i=0;i<T.length;i+=6)if(T[i+4]!==2)put(T[i],T[i+2],{x:T[i],z:T[i+2],r:.32});const F=m.furn;for(let i=0;i<F.length;i+=5)if(F[i]!==5)put(F[i+1],F[i+3],{x:F[i+1],z:F[i+3],r:F[i]===2||F[i]===7?2:F[i]===8?1.2:.16,soft:F[i]===9||F[i]===10||F[i]===4});
+    const T=m.trees;for(let i=0;i<T.length;i+=6)if(T[i+4]!==2)put(T[i],T[i+2],{x:T[i],z:T[i+2],r:.32});const F=m.furn;for(let i=0;i<F.length;i+=5)if(F[i]!==5&&F[i]!==3&&F[i]<9)put(F[i+1],F[i+3],{x:F[i+1],z:F[i+3],r:F[i]===2||F[i]===7?2:F[i]===8?1.2:.16,soft:F[i]===9||F[i]===10||F[i]===4});
     const P=m.cars;for(let i=0;i<P.length;i+=4)for(const s of[-1.25,1.25])put(P[i]+Math.sin(P[i+2])*s,P[i+1]+Math.cos(P[i+2])*s,{x:P[i]+Math.sin(P[i+2])*s,z:P[i+1]+Math.cos(P[i+2])*s,r:1});
     const E=m.elev;t.ev=new Map();for(let i=0;i<E.length;i+=7){const s=E.subarray(i,i+7),L=Math.hypot(s[3]-s[0],s[4]-s[1]),n=Math.ceil(L/12)||1;for(let q=0;q<=n;q++)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const kk=KEY(s[0]+(s[3]-s[0])*q/n+a*8,s[1]+(s[4]-s[1])*q/n+b*8);let l=t.ev.get(kk);if(!l)t.ev.set(kk,l=[]);if(!l.includes(s))l.push(s);}}
     this.lastV.x=1e9;this.parkedDirty=true;}

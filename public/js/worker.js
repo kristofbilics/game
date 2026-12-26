@@ -6,12 +6,14 @@ const NT=128;
 const cls=(x,z)=>C[Math.min(CN-1,Math.max(0,(z+HALF)/CS|0))*CN+Math.min(CN-1,Math.max(0,(x+HALF)/CS|0))];
 const tileOf=(x,z)=>Math.min(NT-1,Math.max(0,(z+HALF)/TILE|0))*NT+Math.min(NT-1,Math.max(0,(x+HALF)/TILE|0));
 
+const ptAt=(e,s)=>{let i=R.off[e];const q=R.off[e+1]-1;while(i<q-1&&R.S[i+1]<s)i++;const l=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i])||1,f=Math.max(0,Math.min(1,(s-R.S[i])/l));return[R.X[i]+(R.X[i+1]-R.X[i])*f,R.Z[i]+(R.Z[i+1]-R.Z[i])*f,(R.X[i+1]-R.X[i])/l,(R.Z[i+1]-R.Z[i])/l,R.Y[i]];};
 async function init({base,cn}){
   let done=0; const pr=n=>{done+=n;postMessage({t:'progress',n:done});};
-  const [hb,cb,rb,pj]=await Promise.all([loadBin(base+'data/height.bin',pr),loadBin(base+'data/class.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json())]);
+  const [sj,hb,cb,rb,pj]=await Promise.all([fetch(base+'data/signs.json').then(r=>r.json()),loadBin(base+'data/height.bin',pr),loadBin(base+'data/class.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json())]);
   H=decodeHeight(hb); h=heightFn(H); C=cb.c; R=decodeRoads(rb); towns=pj.towns.filter(t=>t[1]<=3); init.tiles=new Set(pj.tiles.map(t=>t.join('_'))); init.base=base;
   const cnt=new Uint32Array(NT*NT+1),each=f=>{for(let e=0;e<R.ne;e++)for(let i=R.off[e];i<R.off[e+1]-1;i++)f(e,i,tileOf((R.X[i]+R.X[i+1])/2,(R.Z[i]+R.Z[i+1])/2));};
   each((e,i,t)=>cnt[t+1]++); for(let i=0;i<NT*NT;i++)cnt[i+1]+=cnt[i]; segOff=cnt.slice(); segIdx=new Uint32Array(cnt[NT*NT]*2); const f=cnt.slice(); each((e,i,t)=>{const k=f[t]++;segIdx[k*2]=e;segIdx[k*2+1]=i;});
+  init.marks=new Map(); for(const m of sj.marks){const p=ptAt(m[1],m[2]),t=tileOf(p[0],p[1]);let l=init.marks.get(t);if(!l)init.marks.set(t,l=[]);l.push([m[0],m[1],m[2],m[3],p]);}
   // junction info: number of real roads, and how far markings stop short of the node
   deg=new Uint8Array(R.N); dirs=new Float32Array(R.N*2); const cut=init.cut=new Float32Array(R.N),big=init.big=new Uint8Array(R.N),wd=init.wd=new Float32Array(R.N);
   for(let n=0;n<R.N;n++){let c=0,w=0,m=0,mk=0; for(let k=R.adjOff[n];k<R.adjOff[n+1];k++){const e=R.adj[k],cl=R.cls[e]; if(cl<=9){m++;wd[n]=Math.max(wd[n],R.wid[e]/20);} if(cl<=6){c++;w=Math.max(w,R.wid[e]/20);if(cl<=3)mk++;}}
@@ -97,6 +99,17 @@ function ribbon(g,W,e,i,u0,u1,kind,layer,mk,sub){ // strip between lateral offse
     if(prev)for(let q=0;q<wide;q++){g.t(prev[q],prev[q+1],row[q]);g.t(prev[q+1],row[q+1],row[q]);}
     prev=row;}
 }
+// rounded kerbs: fills the corner between neighbouring roads so turning cars stay on asphalt
+function fillets(f,W,n){const A=[];let bl=0,bk=12;const x=R.nx[n],z=R.nz[n];if(R.ny[n]>.1)return;
+  for(let k=R.adjOff[n];k<R.adjOff[n+1];k++){const e=R.adj[k],c=R.cls[e];if(c>7||!(R.flags[e]&12))continue;const s=R.a[e]===n,L=R.len[e],p=ptAt(e,s?Math.min(7,L):Math.max(0,L-7)),l=Math.hypot(p[0]-x,p[1]-z);if(l<1.5)continue;const i=s?R.off[e]:R.off[e+1]-1;A.push({v:[(p[0]-x)/l,(p[1]-z)/l],w:R.wid[e]/20,L,c,t:Math.atan2(p[1]-z,p[0]-x),sw:R.U[i]&&c>=1&&c<=6&&!(R.flags[e]&40)});if(2+LAY[c]>bl){bl=2+LAY[c];bk=RK(e);}}
+  if(A.length<2)return;A.sort((a,b)=>a.t-b.t);
+  for(let i=0;i<A.length;i++){const a=A[i],b=A[(i+1)%A.length];if(a===b)continue;let g=b.t-a.t;if(g<0)g+=6.28319;if(g<.45||g>2.75)continue;const sn=Math.sin(g),cr=[a.v[0]*b.w/sn+b.v[0]*a.w/sn,a.v[1]*b.w/sn+b.v[1]*a.w/sn],th=Math.tan(g/2),da=(b.w+a.w*Math.cos(g))/sn,db=(a.w+b.w*Math.cos(g))/sn;
+    let r=Math.max(a.c,b.c)>=7?3.6:Math.max(a.c,b.c)<=3?7:5.2;r=Math.min(r,(a.L*.5-da)*th,(b.L*.5-db)*th);if(r<.6)continue;
+    let bx=a.v[0]+b.v[0],bz=a.v[1]+b.v[1];const l=Math.hypot(bx,bz)||1;bx/=l;bz/=l;const X=x+cr[0],Z=z+cr[1],m=r/Math.sin(g/2),cx=X+bx*m,cz=Z+bz*m,t0=[-a.v[1],a.v[0]],inf=[bk,255,0,bl],N=7,sweep=Math.PI-g,a0=Math.atan2(-t0[1],-t0[0]);
+    const V=(px,pz,I,u,s,ly)=>f.v(px-W.ox,h(px,pz)+.022+ly*.008,pz-W.oz,0,1,0,u,s,[0,0,0],I,-9,-9),ap=V(X-bx*.5,Z-bz*.5,inf,0,0,bl);let pr=-1,p1=-1,p2=-1;const sw=a.sw&&b.sw&&r>2.6;
+    for(let k=0;k<=N;k++){const q=a0-sweep*k/N,ex=Math.cos(q),ez=Math.sin(q),v=V(cx+ex*r,cz+ez*r,inf,0,0,bl);if(pr>=0)f.t(ap,v,pr);pr=v;
+      if(sw){const I=[10,255,0,1],s=r*sweep*k/N,v1=V(cx+ex*r,cz+ez*r,I,12.75,s,1),v2=V(cx+ex*(r-2),cz+ez*(r-2),I,14.75,s,1);if(p1>=0){f.t(p1,v1,p2);f.t(v1,v2,p2);}p1=v1;p2=v2;}}}
+}
 function sides(g,W,e,i,hw){ // embankment / bridge sides + parapet
   const x0=R.X[i],z0=R.Z[i],x1=R.X[i+1],z1=R.Z[i+1],L=Math.hypot(x1-x0,z1-z0),y0=R.Y[i],y1=R.Y[i+1]; if(L<.05||Math.max(y0,y1)<.12)return; const nx=-(z1-z0)/L,nz=(x1-x0)/L,span=Math.min(y0,y1)>5.9; const c=[158,154,146];
   for(const s of[-1,1]){const P=(x,z,y,o)=>[x+nx*s*(hw+o)-W.ox,y,z+nz*s*(hw+o)-W.oz],ha=h(x0,z0)+y0,hb=h(x1,z1)+y1; const quad=(a,b,cc,d,col,k)=>{const q=s>0?[a,b,cc,d]:[b,a,d,cc]; g.poly(q,col,[k,0,0,0],0,p=>[p[0],p[2]]);};
@@ -133,11 +146,15 @@ async function build(tx,tz){
   for(const[e,i]of S){const c=R.cls[e],hw=R.wid[e]/20,U=R.U[i]&&R.U[i+1],fl=R.flags[e]; if(U&&c>=1&&c<=6&&!(fl&32)&&!(fl&8)&&R.Y[i]<.2&&R.Y[i+1]<.2){ribbon(f,W,e,i,hw,hw+2,10,1,0,16);ribbon(f,W,e,i,-hw-2,-hw,10,1,1,16);}}
   for(const[e,i]of S){const c=R.cls[e],kind=RK(e),fl=R.flags[e],U=R.U[i]&&R.U[i+1],hw=c===10?(fl&4?1.1:.7):c===12?2:R.wid[e]/20,ly=2+LAY[c];
     // mark bits: 1 centre dashed, 2 centre solid, 4 edge lines, 8 one-way, 16/32 zebra at start/end
-    let mk=0; if(kind===12&&c<=3){if(!(fl&1))mk|=1;if(!U||c===0)mk|=4;if(fl&1)mk|=8;if(U&&c>0&&R.len[e]>32&&!(fl&32)){if(init.big[R.a[e]])mk|=16;if(init.big[R.b[e]])mk|=32;}} else if(kind===12&&c===4&&!U&&hw>2.7)mk|=1; if(U)mk|=64; if(fl&32)mk&=~1;
+    let mk=0; if(kind===12&&c<=3){if(!(fl&1))mk|=1;if(!U||c===0)mk|=4;if(fl&1)mk|=8;} else if(kind===12&&c===4&&!U&&hw>2.7)mk|=1; if(U)mk|=64; if(fl&32)mk&=~1;
     ribbon(f,W,e,i,-hw,hw,kind,ly,mk,U?16:20); sides(g,W,e,i,hw);
     if(c<=9)for(const n of[i===R.off[e]?R.a[e]:-1,i===R.off[e+1]-2?R.b[e]:-1])if(n>=0&&deg[n]>=2&&!nodesDone.has(n)&&!(deg[n]===2&&(dirs[n*2]||dirs[n*2+1]))){nodesDone.add(n);disc.push([n,kind,ly,fl]);}
   }
   for(const[n,kind,ly]of disc){let bk=kind,bl=ly;for(let k=R.adjOff[n];k<R.adjOff[n+1];k++){const e=R.adj[k];if(R.cls[e]<=9&&2+LAY[R.cls[e]]>bl){bl=2+LAY[R.cls[e]];bk=RK(e);}} const r=init.wd[n]*1.02,x=R.nx[n],z=R.nz[n],l=R.ny[n],inf=[bk,255,0,bl],y=(X,Z)=>(l>.1?h(x,z)+l:h(X,Z))+.022+bl*.008,c=f.v(x-ox,y(x,z),z-oz,0,1,0,0,0,[0,0,0],inf,-9,-9);let pr=-1,fs=-1;for(let k=0;k<=12;k++){const a=k/12*6.28319,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r,v=f.v(X-ox,y(X,Z),Z-oz,0,1,0,X-x,Z-z,[0,0,0],inf,-9,-9);if(pr>=0)f.t(c,v,pr);pr=v;}}
+  for(const k of nodesDone)fillets(f,W,k);
+  for(const[k,e,,d,[x,z,dx,dz,l]]of init.marks.get(t)||[]){const hw=R.wid[e]/20,y=(X,Z)=>(l>.1?h(x,z)+l:h(X,Z))+.02+9*.008,q=(u0,u1,s0,s1)=>{const v=[[u0,s0],[u1,s0],[u1,s1],[u0,s1]].map(([u,s])=>{const X=x+dx*s-dz*u,Z=z+dz*s+dx*u;return f.v(X-ox,y(X,Z),Z-oz,0,1,0,u,s,[0,0,0],[18,0,64,9],0,0);});f.t(v[0],v[1],v[3]);f.t(v[1],v[2],v[3]);};
+    if(k===1){const n=Math.floor((hw*2-.4)/1),o=-(n-.5)/2;for(let i=0;i<n;i++)q(o+i,o+i+.5,-1.5,1.5);}
+    else{const a=R.flags[e]&1?-hw+.2:d>0?.12:-hw+.2,b=R.flags[e]&1?hw-.2:d>0?hw-.2:-.12;if(k===2)q(a,b,-.2,.2);else for(let u=a;u<b-.3;u+=.85)q(u,Math.min(b,u+.5),-.16,.16);}}
   // street lamps + town signs
   for(const[e,i]of S){const c=R.cls[e]; if(c>5||c<1||R.Y[i]>1)continue; const L=R.S[i+1]-R.S[i],s0=R.S[i],hw=R.wid[e]/20; if(L<.1)continue; const dx=(R.X[i+1]-R.X[i])/L,dz=(R.Z[i+1]-R.Z[i])/L;
     if(R.U[i]&&R.U[i+1])for(let s=Math.ceil(s0/36)*36;s<s0+L;s+=36){if(s<8||s>R.len[e]-8)continue;const x=R.X[i]+dx*(s-s0),z=R.Z[i]+dz*(s-s0),X=x-dz*(hw+1.75),Z=z+dx*(hw+1.75),j=oi(X,Z);if(j>=0&&occ[j]&2)continue;furn.push(4,X,h(X,Z),Z,Math.atan2(-dx,-dz)+Math.PI);}

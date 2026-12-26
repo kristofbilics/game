@@ -33,9 +33,13 @@ export class Nav{
       for(let q=1;q<=last;q++){const i=wi[q];let k=1,L=0;while(i-k>0&&i+k<P.length-1&&eq(P[i-k],P[i+k])){L+=Math.hypot(P[i-k][0]-P[i-k+1][0],P[i-k][1]-P[i-k+1][1]);k++;}if(k>1&&L<160){const d=2*(k-1);P.splice(i-k+1,d);wi[q]=i-k+1;for(let j=q+1;j<=last;j++)wi[j]-=d;}}}
     const S=[0];for(let i=1;i<P.length;i++)S.push(S[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const L=S[S.length-1],n=Math.max(8,Math.round(L/4)),st=L/n;let Q=[],k=1;const m=loop?n:n+1;for(let i=0;i<m;i++){const s=i*st;while(k<S.length-1&&S[k]<s)k++;const t=clamp((s-S[k-1])/(S[k]-S[k-1]||1),0,1);Q.push([0,1,2].map(q=>P[k-1][q]+(P[k][q]-P[k-1][q])*t));}
     const gi=i=>loop?(i+m)%m:clamp(i,0,m-1);for(let it=0;it<4;it++)Q=Q.map((p,i)=>i===0&&!loop||i===m-1&&!loop?p:[0,1,2].map(q=>(Q[gi(i-1)][q]+2*p[q]+Q[gi(i+1)][q])/4));
-    const v=new Float32Array(m).fill(95),dirs=Q.map((p,i)=>{const a=Q[gi(i-1)],b=Q[gi(i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l];});const curv=Q.map((p,i)=>{const a=dirs[gi(i-2)],b=dirs[gi(i+2)];return Math.asin(clamp(a[0]*b[1]-a[1]*b[0],-1,1))/(4*st);});
+    const v=new Float32Array(m).fill(95),dirs=Q.map((p,i)=>{const a=Q[gi(i-1)],b=Q[gi(i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l];});const curv=Q.map((p,i)=>{const k=n=>{const a=dirs[gi(i-n)],b=dirs[gi(i+n)];return Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1])/(2*n*st);},k1=k(1)*.9,k2=k(2);return Math.abs(k1)>Math.abs(k2)?k1:k2;});
     const cps=wps.map((_,i)=>i===seq.length-1?L:S[wi[i]]??L);const all=[];const src=loop?[...cps.slice(1),L]:cps.slice(1);let pv=0;for(const c of src){const g=c-pv,q=Math.max(1,Math.round(g/420));for(let i=1;i<=q;i++)all.push(pv+g*i/q);pv=c;}
-    return{Q,dirs,curv,step:st,len:L,loop,m,cps:all.filter((c,i,A)=>!i||c-A[i-1]>20||i===A.length-1),wps:cps};}
+    // free asphalt left and right of the line, for a car centre
+    const lim=[new Float32Array(m),new Float32Array(m)],on=(x,z)=>{for(const f of[e=>G.cls[e]<=9,e=>G.cls[e]<=7&&G.wid[e]>58,e=>G.cls[e]<=7&&G.wid[e]>66]){const r=this.w.nearestRoad(x,z,8,f);if(r&&r.d<G.wid[r.e]/20-.75)return true;}return false;};
+    for(let i=0;i<m;i++)for(const s of[0,1]){let u=0;while(u<2.6&&on(Q[i][0]-dirs[i][1]*(u+.4)*(s?1:-1),Q[i][1]+dirs[i][0]*(u+.4)*(s?1:-1)))u+=.4;lim[s][i]=u;}
+    const min=a=>a.map((v,i)=>Math.min(a[gi(i-1)],v,a[gi(i+1)]));
+    return{Q,dirs,curv,kx:curv.map((v,i)=>Math.max(Math.abs(curv[gi(i-1)]),Math.abs(v),Math.abs(curv[gi(i+1)]))),lo:min(lim[0]),hi:min(lim[1]),step:st,len:L,loop,m,cps:all.filter((c,i,A)=>!i||c-A[i-1]>20||i===A.length-1),wps:cps};}
 }
 export function pathAt(p,s){let u=s/p.step;const m=p.m;if(p.loop){u=((u%m)+m)%m;}else u=clamp(u,0,m-1.001);const i=Math.floor(u),t=u-i,a=p.Q[i],b=p.Q[p.loop?(i+1)%m:Math.min(m-1,i+1)],d=p.dirs[i];return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,l:a[2]+(b[2]-a[2])*t,dx:d[0],dz:d[1],k:p.curv[i],i};}
 export function pathProject(p,x,z,s,win=60){let bs=s,bd=1e9;for(let q=-win;q<=win;q+=p.step){const a=pathAt(p,s+q),d=(a.x-x)**2+(a.z-z)**2;if(d<bd){bd=d;bs=s+q;}}const a=pathAt(p,bs);bs+=(x-a.x)*a.dx+(z-a.z)*a.dz;return{s:bs,d:Math.sqrt(bd),a};}

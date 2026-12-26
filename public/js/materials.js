@@ -70,6 +70,7 @@ export function flatMaterial(){const m=new THREE.MeshStandardMaterial({roughness
        if((mk&16)==16&&vD.x<3.2&&vD.x>.2)m=max(m,step(.5,fract(u))*step(abs(u),hw-.3)); if((mk&32)==32&&vD.y<3.2&&vD.y>.2)m=max(m,step(.5,fract(u))*step(abs(u),hw-.3)); if((mk&32)==32&&vD.y>4.&&vD.y<4.5&&u>0.)m=1.; if((mk&16)==16&&vD.x>4.&&vD.x<4.5&&u<0.)m=1.; }
      col=mix(col,wc,m*wear); gR=mix(gR,.6,m*.5); }
  } else if(kd==0||kd==14){ vec2 g=w*vec2(1.67,3.33); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float jn=step(.46,max(f.x,f.y)); float r=h21(floor(g)); vec3 t=mix(vec3(.3,.27,.235),vec3(.25,.235,.22),r); if(kd==0)t=mix(t,vec3(.3,.2,.155),step(.93,fract(w.x*.125))+step(.93,fract(w.y*.125))); col=t*(.85+.3*b.r)*mix(1.,1.-.4*jn,nr); gR=.8;
+ } else if(kd==18){ col=vec3(.62,.62,.6)*(.74+.26*step(.3,b.b))*(1.+(c.a-.5)*.35*nr); gR=.6;
  } else if(kd==2){ col=vec3(.065,.15,.03)*(.8+.4*b.r)*(.9+.2*step(.5,fract(w.x*.1)))*(1.+(c.b-.5)*.6*nr);
  } else if(kd==3){ col=vec3(.32,.09,.05)*(.85+.3*b.r);
  } else if(kd==4){ col=vec3(.42,.34,.22)*(.8+.4*b.r);
