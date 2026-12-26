@@ -10,9 +10,16 @@ npm start
 
 Open http://localhost:8080. Only Node.js is needed; there is nothing to install or build. The game needs WebGL 2 with hardware acceleration switched on.
 
+## Publish on GitHub Pages
+
+1. Settings > Pages > Build and deployment > Source: **GitHub Actions**. On a free plan the repository has to be public first.
+2. Merge to `main`. `.github/workflows/pages.yml` uploads the `public` folder, and every later change on `main` updates the site.
+
+The address is `https://<owner>.github.io/<repository>/`.
+
 ## What is in it
 
-- Free drive with NPC traffic, day, evening, night and morning light.
+- Free drive with NPC traffic that obeys working traffic lights and road signs; day, evening, night and morning light.
 - 17 race events all over the map. Choose laps (1 to 30), opponents (0 to 11), easy, medium or hard, traffic and time of day.
 - Race creator: open Map, Race creator, and click roads. Drag a checkpoint to move it, right-click to delete it, click the red line to insert one. Courses are saved in the browser and can be shared as a code.
 - Rotating minimap with GPS route and turn instructions. Click the map or search for a street, village or shop to set a destination.
@@ -38,6 +45,8 @@ Gamepads work: triggers, left stick, A handbrake, Y camera, B back to road, View
 ## How accurate is it
 
 Streets, building footprints, terrain, landmarks and forests come from map data. Roof colours are read from satellite imagery. Façade colours and window layouts are not in any open data set, so they are generated from the building's type, size, age zone and position; well-known buildings such as the cathedral and the castles are set by hand.
+
+Traffic lights, stop signs, crossings, speed limits, one-way streets, turn bans and direction boards are placed from map data. Priority-road signs and most give-way signs are inferred from the road classes where nobody has mapped them; light timings are invented.
 
 ## Data and licences
 
