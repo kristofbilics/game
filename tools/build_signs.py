@@ -319,6 +319,7 @@ for sid,(P,x) in segL.items():
         if not y: continue
         ip=lambda P,L,s:np.array([np.interp(s,L,P[:,0]),np.interp(s,L,P[:,1])])
         k=1 if w.get('heading')!='backward' else -1; c=ip(*z); u=c-ip(z[0],z[1],z[2]-6*k); k2=1 if r['final_heading']!='backward' else -1; v=ip(y[0],y[1],y[2]+6*k2)-ip(*y)
+        if any(math.hypot(c[0]-X,c[1]-Z)<40 for X,Z in SIMPLE): continue
         if np.hypot(*u)<1 or np.hypot(*v)<1: continue
         a=math.degrees(math.atan2(u[0]*v[1]-u[1]*v[0],u@v)); kind='nr' if 45<a<150 else 'nl' if -150<a<-45 else None
         if not kind: continue
@@ -370,5 +371,13 @@ if os.path.exists(fn):
         e,s=q
         for d in sides(e,s,tg): C['osm '+kind]+=bool(place(kind,e,pos(e,s,d),d,txt))
 print(dict(C)); print(collections.Counter(s[0] for s in signs)); print('ctl',collections.Counter(c[3] for c in ctl),'groups',ng,'marks',collections.Counter(m[0] for m in marks),'boards',len(boards))
-json.dump(dict(signs=signs,marks=marks,ctl=ctl,rings=sorted(ring),boards=boards),open(OUT+'/signs.json','w'),ensure_ascii=False,separators=(',',':'),default=float)
+# asphalt instead of an island: the triangle between the two curves and the main road
+fill=[]
+for X,Z in SIMPLE:
+    J=min((n for e in DR for n in(a_[e],b_[e])),key=lambda n:np.hypot(*(at(adj[n][0],0 if a_[adj[n][0]]==n else LEN[adj[n][0]])-(X,Z)))); arms=[e for e in adj[J] if fl[e]&1 and LEN[e]<60]
+    if len(arms)!=2: raise SystemExit('junction %s,%s has changed'%(X,Z))
+    P=[pts[e] if a_[e]==J else pts[e][::-1] for e in arms]; u,v=[end(e,out(J,e)) for e in arms]; m=[e for e in adj[u] if v in(a_[e],b_[e])]
+    if not m: raise SystemExit('junction %s,%s has changed'%(X,Z))
+    M=pts[m[0]] if a_[m[0]]==u else pts[m[0]][::-1]; fill.append(np.r_[P[0],M[1:],P[1][::-1][1:-1]].round(1).tolist())
+json.dump(dict(fill=fill,signs=signs,marks=marks,ctl=ctl,rings=sorted(ring),boards=boards),open(OUT+'/signs.json','w'),ensure_ascii=False,separators=(',',':'),default=float)
 print(os.path.getsize(OUT+'/signs.json')/1e3,'kB')

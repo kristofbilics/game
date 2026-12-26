@@ -19,3 +19,5 @@ def write(path,arrays,meta=None):
     j=json.dumps(h,ensure_ascii=False,separators=(',',':')).encode(); j+=b' '*(-len(j)%4)
     os.makedirs(os.path.dirname(path),exist_ok=True)
     d=gzip.compress(len(j).to_bytes(4,'little')+j+b''.join(blobs),9,mtime=0); open(path,'wb').write(d); return len(d)
+# side streets that reach the main road in two curves with plain asphalt between them, no island and no turn signs: the point where they split (x, z)
+SIMPLE=[(-1392.4,-3659.7)]      # Szabadnép utca / Szent Imre herceg útja, Szombathely
