@@ -12,6 +12,6 @@ The game ships with prebuilt data in `public/data`. To rebuild it, set `MAP_SRC`
 
 Python needs numpy, pandas, pyproj, shapely, pyarrow, pillow and rasterio-style readers; see the imports at the top of each script.
 
-Checks: `node simtraffic.mjs` measures whether traffic stays on asphalt and obeys signals; `node simoff.mjs` does the same for race opponents; `node simrace.mjs [event ids]` races the AI round every event without graphics; `node shot.mjs out.png "<js>"` takes an in-game screenshot with Playwright; `node smoke.mjs` plays through the menus and finishes a race.
+Checks: `node handling.mjs` benches every car (cornering, braking in a turn, handbrake); `node simtraffic.mjs` measures whether traffic stays on asphalt and obeys signals; `node simoff.mjs` does the same for race opponents; `node simrace.mjs [event ids]` races the AI round every event without graphics; `node shot.mjs out.png "<js>"` takes an in-game screenshot with Playwright; `node smoke.mjs` plays through the menus and finishes a race.
 
 Coordinates are metres east (x) and south (z) of 47.2307 N, 16.6218 E.
