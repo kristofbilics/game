@@ -73,6 +73,8 @@ for x,g in keep:
         if math.hypot(ct.x,ct.y)>30300: continue
         D.append(dict(x=x,P=shapely.geometry.polygon.orient(P,1),c=c,st=st,cx=ct.x,cz=ct.y,area=P.area,name=(x['names'] or {}).get('primary') if x['names'] else None))
 print(len(D),'footprints')
+import sys
+if 'foot' in sys.argv: pickle.dump([(shapely.to_wkb(d['P']),d['cx'],d['cz'],d['c'],d['x']['id']) for d in D],open(SRC+'/foot.pkl','wb')); sys.exit()  # input of photo_houses.py
 XY=np.array([(d['cx'],d['cz']) for d in D]); A=np.array([d['area'] for d in D]); T=cKDTree(XY)
 # satellite mean colour + redness
 ix=np.clip((XY+HALF)/10,1,6398); xi=ix.astype(int)
@@ -92,6 +94,15 @@ twn=[d for d in divs if d[2] in('town','city')]; print('towns',[t[0] for t in tw
 TW=np.array([[t[3],t[4]] for t in twn]); CORE={'Szombathely':520,'Kőszeg':480,'Sárvár':430,'Körmend':430,'Vasvár':330,'Güssing':330,'Csepreg':300,'Bük':260,'Vép':200}
 LOC=[d for d in divs if d[1]=='locality']; LT=cKDTree(np.array([d[3:5] for d in LOC]))
 dens=np.array([len(q) for q in T.query_ball_point(XY,70)])
+# street photos (photo_houses.json): real wall colour, roof colour and height; other houses borrow from photographed neighbours
+import os
+def rgb(L,a,b):
+    y=(L+16)/116; f=np.array([y+a/500,y,y-b/200]); x=np.where(f>.2069,f**3,(f-16/116)/7.787)*[.9505,1,1.089]; l=np.clip(np.array([[3.2406,-1.5372,-.4986],[-.9689,1.8758,.0415],[.0557,-.204,1.057]])@x,0,1); c=np.where(l<=.0031308,12.92*l,1.055*l**(1/2.4)-.055); return tuple(int(v*255+.5) for v in c)
+def wallrgb(m): L=min(95,max(50,84+(m[0]-WL)*.55)); k=min(1.7,L/max(m[0],25)); return rgb(L,m[1]*k*.95,m[2]*k*.95)
+def roofrgb(m): L=min(62,max(24,30+(m[0]-30)*.7)); k=L/max(m[0],15); return rgb(L,min(26,m[1]*k),max(-6,min(26,m[2]*k)))
+PH={}; pf=os.path.join(os.path.dirname(os.path.abspath(__file__)),'photo_houses.json')
+for o in (json.load(open(pf)) if os.path.exists(pf) else []): PH[(o[0],o[1],o[2])]=o
+WL=float(np.median([o[4][0] for o in PH.values()])) if PH else 56.
 roads=pickle.load(open(SRC+'/roads.pkl','rb')); RL=[LineString(p) for c,w,p,_,_ in roads if c<8]; RT=STRtree(RL)
 import collections
 out=[]
@@ -146,7 +157,39 @@ for i,d in enumerate(D):
     if a>2500 and roof==GABLE: roof=FLAT
     if not acc: 
         q=hexc(wc); j=rng.integers(-7,8); wc='%02x%02x%02x'%tuple(max(0,min(255,v+int(j))) for v in q)
-    d.update(s=s,h=h,f=f,roof=roof,wc=hexc(wc),rc=rc,acc=hexc(acc) if acc else (0,0,0),shop=0,mh=x.get('min_height') or 0,core=core)
+    o=PH.get((x['id'],round(d['cx']),round(d['cz']))); wc=hexc(wc); d['ph']=0
+    if o:
+        d['ph']=o[3]; wc=wallrgb(o[4]) if s!=GLASS else wc
+        if o[5] and s!=CHURCH and not x.get('height'):
+            fh={HOUSE:2.8,OLD:3.7,PANEL:2.8,PUBLIC:3.4}.get(s); rise=0 if roof==FLAT else min(5,sh*.36)
+            see=lambda e:np.median([math.log(max(e,1.5+(e+rise-1.5)*q/(q+sh/2))/max(1.6,t)) for q,t in o[5]])     # expected against measured roof line
+            if fh and not fl[i]:
+                f=min(range(1,(16 if s==PANEL else 4 if s==HOUSE else 7)),key=lambda n:abs(see(n*fh+(.7 if s!=PANEL else 1.1)))+.04*abs(n-f)); h=f*fh+(.7 if s!=PANEL else 1.1)
+            if fh: h=min((h*k for k in np.arange(.86,1.17,.03)),key=lambda e:abs(see(e)))
+            elif s!=SHED: h=min(np.arange(2.8,22,.2),key=lambda e:abs(see(e)))
+        if roof!=FLAT and o[5] and not x['roof_color']:
+            t=max(q[1] for q in o[5]); q=[c for n,c in enumerate(o[6]) if c and h+.5<n+1.25<t-.3]
+            if q and abs(q[0][0]-o[4][0])+abs(q[0][1]-o[4][1])+abs(q[0][2]-o[4][2])>9: rc=roofrgb(np.mean(q,0)); d['prc']=float(np.mean(q,0)[1])
+    d.update(s=s,h=h,f=f,roof=roof,wc=wc,rc=rc,acc=hexc(acc) if acc else (0,0,0),shop=0,mh=x.get('min_height') or 0,core=core)
+if PH:
+    GR={HOUSE:0,OLD:0,FARM:0,SHED:0,PANEL:1,PUBLIC:2,RETAIL:3,INDUST:3}; r2=np.random.default_rng(77)
+    for g in range(4):
+        K=[i for i,d in enumerate(D) if d['ph'] and GR.get(d['s'])==g]
+        if len(K)<12: continue
+        KT2=cKDTree(XY[K]); T_=[i for i,d in enumerate(D) if not d['ph'] and GR.get(d['s'])==g and not (D[i]['x']['facade_color']) and not (D[i]['name'] in LM) and not any(d['acc'])]; q=KT2.query(XY[T_],k=min(14,len(K)))[1]
+        for i,j in zip(T_,q):
+            j=j[:max(5,int(r2.integers(5,15)))]; o=D[K[j[r2.integers(len(j))]]]; d=D[i]; e=int(r2.integers(-6,7)); d['wc']=tuple(max(0,min(255,v+e)) for v in o['wc'])
+            if g==0 and d['s'] in(HOUSE,OLD) and not fl[i]:
+                n=[D[K[k]] for k in j if D[K[k]]['s']==d['s']]
+                if len(n)>=3: f=n[r2.integers(len(n))]['f']; f=min(f,2) if d['area']<70 else f; d['h']=f*{HOUSE:2.8,OLD:3.7}[d['s']]+.7; d['f']=f
+    # pitched roofs: the satellite says red or grey, photographed roofs nearby give the shade
+    for red_ in(0,1):
+        K=[i for i,d in enumerate(D) if 'prc' in d and (d['prc']>7)==bool(red_)]; T_=[i for i,d in enumerate(D) if 'prc' not in d and d['roof']!=FLAT and d['s'] in(HOUSE,OLD,SHED,FARM) and not D[i]['x']['roof_color'] and D[i]['name'] not in LM and (d['rc'][0]>d['rc'][2]*1.45)==bool(red_)]
+        print('roofs red' if red_ else 'roofs grey',len(K),'->',len(T_),'median',np.median([D[i]['rc'] for i in K],0) if K else '')
+        if len(K)<12: continue
+        q=cKDTree(XY[K]).query(XY[T_],k=min(12,len(K)))[1]
+        for i,j in zip(T_,q): e=int(r2.integers(-5,6)); D[i]['rc']=tuple(max(0,min(255,v+e)) for v in D[K[j[r2.integers(len(j))]]]['rc'])
+    print('photographed',sum(d['ph']>0 for d in D),'roof colour from photo',sum('prc' in d for d in D),'floors',collections.Counter(d['f'] for d in D if d['ph']))
 print('styles',collections.Counter(d['s'] for d in D),'roofs',collections.Counter(d['roof'] for d in D),'floors',collections.Counter(d['f'] for d in D if d['s']==PANEL))
 # signs: named buildings + places on the wall nearest a road
 BT=STRtree([d['P'] for d in D]); want=collections.defaultdict(list)

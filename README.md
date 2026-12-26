@@ -44,13 +44,14 @@ Gamepads work: triggers, left stick, A handbrake, Y camera, B back to road, View
 
 ## How accurate is it
 
-Streets, building footprints, terrain, landmarks and forests come from map data. Roof colours are read from satellite imagery. Façade colours and window layouts are not in any open data set, so they are generated from the building's type, size, age zone and position; well-known buildings such as the cathedral and the castles are set by hand.
+Streets, building footprints, terrain, landmarks and forests come from map data. Roof colours are read from satellite imagery. Where Mapillary has a usable street photo, the building's wall colour, height, floors and often its roof colour are measured from it (`tools/photo_houses.json`). Other buildings borrow from photographed neighbours of the same kind. Window layouts are generated; well-known buildings such as the cathedral and the castles are shaped by hand.
 
 Traffic lights, stop signs, crossings, speed limits, one-way streets, turn bans and direction boards are placed from map data. Priority-road signs and most give-way signs are inferred from the road classes where nobody has mapped them; light timings are invented.
 
 ## Data and licences
 
 - Map data © OpenStreetMap contributors (ODbL) and Overture Maps Foundation.
+- House colours and heights derived from street photos by Mapillary contributors, CC BY-SA 4.0. `tools/photo_houses.json` is under the same licence.
 - Contains modified Copernicus Sentinel-2 data 2026.
 - Elevation: AWS Terrain Tiles.
 - three.js, MIT licence, in `public/vendor`.
