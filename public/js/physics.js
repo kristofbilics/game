@@ -3,6 +3,13 @@ import {halfLen,wheelPos,cornerG} from './cars.js';import {hitCars,guard} from '
 const g=9.81;
 // steering by class: key-to-lock speed (1/s), yaw response (1/s), tyre stiffness
 const ST={Formula:[12,30,32],Super:[11,26,30],Sport:[9.5,21,28],Road:[8.5,17,26],Classic:[6,11,19],Utility:[5.5,9.5,18]};
+// How a car lies on the road at (x,z): [height, slope ahead, roll], roll > 0 when the left side is higher. ref: about where the car is, to tell a bridge from the road below.
+// A wheel over the edge of a bridge, or on a second deck beside this one, follows the plane of the road the car is on.
+const D4=[0,0,0,0],O4=[0,0,0,0],RS=[0,0,0];
+export function rest(w,x,z,yaw,p,ref){const s=Math.sin(yaw),c=Math.cos(yaw),deck=w.tiles,h0=w.h(x,z),g=deck?w.ground(x,z,ref):h0,up=g>h0+.1;let bad=0;
+  for(let i=0;i<4;i++){const l=i&1?-p.x:p.x,f=i<2?p.zf:p.zr,X=x+s*f+c*l,Z=z+c*f-s*l,h=w.h(X,Z),y=deck?w.ground(X,Z,ref):h;D4[i]=y-g;O4[i]=(up||y>h+.1)&&Math.abs(y-g)>.3*Math.hypot(l,f)?1:0;bad+=O4[i];}
+  if(bad)for(let i=0;i<4;i++)if(O4[i])D4[i]=O4[3-i]?0:-D4[3-i];
+  const[a,b,d,e]=D4;RS[1]=(a+b-d-e)/2/(p.zf-p.zr);RS[0]=g+(a+b+d+e)/4-RS[1]*(p.zf+p.zr)/2;RS[2]=Math.atan2(a+d-b-e,4*p.x);return RS;}
 export class Vehicle{
   constructor(world,spec){this.w=world;this.c=[];this.set(spec);this.reset(0,0,0);}
   set(sp){this.sp=sp;this.hl=halfLen(sp);this.hw=sp.W/2;this.kg=sp.kg;const wp=wheelPos(sp);const wf=this.wf=sp.wf||(sp.id==='p911'?.42:sp.formula?.46:sp.bus?.4:sp.drive==='f'?.59:sp.drive==='a'?(sp.cls==='Super'?.45:.56):.51);this.a=sp.wb*(1-wf);this.b=sp.wb*wf;this.esc=sp.formula?.7:sp.cls==='Classic'?.55:sp.cls==='Road'||sp.cls==='Utility'?1:.8;[this.rs,this.ky,this.B]=ST[sp.cls]||ST.Road;this.wp=wp;this.drag=sp.kw*1000*.82/Math.pow(sp.top/3.6,3);this.gears=sp.elec?1:sp.formula?8:sp.kw<60?4:sp.kw>250?7:5;}
@@ -48,9 +55,9 @@ export class Vehicle{
     const R=Math.hypot(this.x,this.z);if(R>30200){const k=30200/R;this.x*=k;this.z*=k;const n=(this.vx*this.x+this.vz*this.z)/(30200*30200);if(n>0){this.vx-=n*this.x*1.2;this.vz-=n*this.z*1.2;}this.edge=1;}else this.edge=0;}
   // a car in the air cannot steer, so the wheels follow the road over ordinary crests; only a real drop or ramp
   // (6.5 m/s off the slope of the ground) lets go, and then it falls at about twice g
-  vert(dt,ay){const s=Math.sin(this.yaw),c=Math.cos(this.yaw),w=this.wp,wet=this.surf===.35?.3:0,G=(f,l)=>this.w.ground(this.x+s*f+c*l,this.z+c*f-s*l,this.y)-wet;const h=[G(w.zf,w.x),G(w.zf,-w.x),G(w.zr,w.x),G(w.zr,-w.x)],av=(h[0]+h[1]+h[2]+h[3])/4;this.sl=((h[0]+h[1])-(h[2]+h[3]))/2/this.sp.wb;
+  vert(dt,ay){const wet=this.surf===.35?.3:0,q=rest(this.w,this.x,this.z,this.yaw,this.wp,this.y),av=q[0]-wet,sl=this.sl=q[1],r=q[2];
     const gv=clamp((av-(this.av??av))/dt,-9,9);this.av=av;if(this.air>0||this.y>av+.04&&this.vy-gv>6.5||this.y>av+.9){this.vy-=21*dt;this.y+=this.vy*dt;this.air+=dt;if(this.y<av){if(this.vy-gv<-3){this.vdp+=(this.vy-gv)*.02;this.land=gv-this.vy;}this.y=av;this.vy=gv;this.air=0;}else if(this.y-av<.12&&Math.abs(this.vy-gv+1)<1)this.air=0;}else{this.y=lerp(this.y+clamp(gv,-4,4)*dt,av,Math.min(1,dt*22));this.vy=lerp(this.vy,gv,Math.min(1,dt*20));this.air=0;}
-    if(this.air<.05){const p=Math.atan2((h[2]+h[3])-(h[0]+h[1]),2*this.sp.wb),r=Math.atan2((h[0]+h[2])-(h[1]+h[3]),4*w.x);this.pitch+=(p-this.pitch)*Math.min(1,dt*12);this.roll+=(r-this.roll)*Math.min(1,dt*12);}
+    if(this.air<.05){const p=-Math.atan(sl),k=1-Math.exp(-dt*(14+this.speed*.4));this.pitch+=(p-this.pitch)*k;this.roll+=(r-this.roll)*k;}
     const st=this.sp.formula?.2:this.sp.bus||this.sp.van?.95:this.sp.cls==='Classic'?1.05:this.sp.cls==='Road'?.62:.42,tp=clamp(-this.ax*.0052,-.05,.05)*st,tr=clamp(ay*.0036,-.07,.07)*st;this.vdp+=((tp-this.dp)*120-this.vdp*19)*dt;this.dp+=this.vdp*dt;this.vdr+=((tr-this.dr)*220-this.vdr*28)*dt;this.dr+=this.vdr*dt;}
   // heading of the chase camera: close behind the nose (it answers the wheel when the car does), swinging out only for a real slide
   chase(cy,dt){const d=this.fwd<-1||this.speed<4?0:angDiff(Math.atan2(this.vx,this.vz),this.yaw),t=this.yaw+Math.sign(d)*clamp(Math.abs(d)-.1,0,.5)*.45+clamp(this.w_*.03,-.05,.05);return cy+angDiff(t,cy)*(1-Math.exp(-dt*(15+this.speed*.08)));}

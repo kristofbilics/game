@@ -85,5 +85,8 @@ export class World{
   // ---- queries
   near(x,z,f){const X=(x+HALF)/TILE|0,Z=(z+HALF)/TILE|0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const t=this.tiles.get((X+i)+'_'+(Z+j));if(t&&t.bk)f(t);}}
   colliders(x,z,out){out.length=0;const R=this.rails;if(R)R.colliders(x,z,out);this.near(x,z,t=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=t.bk.get(KEY(x+a*12,z+b*12));if(l)for(const s of l)if(!out.includes(s)&&!(R&&s.r===1&&R.inside(s.x,s.z,2.8)))out.push(s);}});return out;}
-  ground(x,z,y){let g=this.h(x,z);this.near(x,z,t=>{const l=t.ev.get(KEY(x,z));if(l)for(const s of l){const dx=s[3]-s[0],dz=s[4]-s[1],L=dx*dx+dz*dz;if(L<1e-4)continue;const q=((x-s[0])*dx+(z-s[1])*dz)/L;if(q<-.02||q>1.02)continue;const d=Math.abs((x-s[0])*dz-(z-s[1])*dx)/Math.sqrt(L);if(d>s[6])continue;const e=s[2]+(s[5]-s[2])*q;if(e<y+1.2&&e>g)g=e;}});return g;}
+  ground(x,z,y){const b=this.h(x,z);let g=b,on=false,cap=b;this.near(x,z,t=>{const l=t.ev.get(KEY(x,z));if(l)for(const s of l){const dx=s[3]-s[0],dz=s[4]-s[1],L=dx*dx+dz*dz;if(L<1e-4)continue;const q=((x-s[0])*dx+(z-s[1])*dz)/L,c=clamp(q,0,1);if(Math.hypot(x-s[0]-dx*c,z-s[1]-dz*c)>s[6])continue;const e=s[2]+(s[5]-s[2])*c;if(e>=y+1.2)continue;
+      if(q>=-.02&&q<=1.02){on=true;if(e>g)g=e;}
+      // past the end of a piece: only to close the wedge on the outside of a raised bend
+      else if(!on&&e>cap&&e-this.h(s[c*3],s[c*3+1])>.4)cap=e;}});return on?g:cap;}
 }
