@@ -24,7 +24,7 @@ The address is `https://<owner>.github.io/<repository>/`.
 - Play with friends: up to 8 people in a private room share the map, the traffic and the races, including computer opponents. Friends can bump into each other. The host sets the time of day and the traffic for everyone in the room. It needs a small free room server, see `server/README.md`; with `npm start` it works on your home network straight away.
 - Race creator: open Map, Race creator, and click roads. Drag a checkpoint to move it, right-click to delete it, click the red line to insert one. Courses are saved in the browser and can be shared as a code.
 - Rotating minimap with GPS route and turn instructions. Click the map or search for a street, village or shop to set a destination.
-- 16 cars, including the 2011 Chevrolet Cruze and three Formula cars. Every car has its own colour, finish, wheel colour and licence plate.
+- 33 cars: everyday, sport, super, classic, working vehicles and four Formula cars, among them the 2011 Chevrolet Cruze, Ford Mustang GT 5.0 V8, Hyundai Ioniq Electric and Škoda Octavia RS. Every car has its own colour, finish, wheel colour and licence plate.
 
 ## Controls
 
