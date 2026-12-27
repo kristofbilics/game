@@ -23,6 +23,9 @@ async function init({base,cn}){
     if(m===2){const E=[];for(let k=R.adjOff[n];k<R.adjOff[n+1];k++)if(R.cls[R.adj[k]]<=9)E.push(R.adj[k]); if(E[0]!==E[1]){const d=E.map(e=>{const s=R.a[e]===n,p=s?R.off[e]:R.off[e+1]-1,q=s?p+1:p-1,l=Math.hypot(R.X[q]-R.X[p],R.Z[q]-R.Z[p])||1;return[(R.X[q]-R.X[p])/l,(R.Z[q]-R.Z[p])/l];}); let x=d[0][0]-d[1][0],z=d[0][1]-d[1][1],l=Math.hypot(x,z); if(l>1.2){dirs[n*2]=x/l;dirs[n*2+1]=z/l;}}}}
   // where a road gets narrower without a junction, its edge runs over to the new width instead of stepping
   init.ta=new Float32Array(R.ne*2);for(let e=0;e<R.ne;e++){if(R.cls[e]>7)continue;for(const s of[0,1]){const n=s?R.b[e]:R.a[e];if(deg[n]!==2)continue;for(let k=R.adjOff[n];k<R.adjOff[n+1];k++){const q=R.adj[k];if(q!==e&&R.cls[q]<=7&&R.wid[q]<R.wid[e])init.ta[e*2+s]=(R.wid[e]-R.wid[q])/20;}}}
+  // where a raised road goes on narrower, its edge starts at the wider one and closes in over FL metres
+  init.fl=new Float32Array(R.ne*2);for(let e=0;e<R.ne;e++){if(R.cls[e]>7)continue;for(const s of[0,1]){const n=s?R.b[e]:R.a[e];if(R.ny[n]<.12)continue;const d=(q,at)=>{const a=at?R.off[q]:R.off[q+1]-1,b=at?a+1:a-1,l=Math.hypot(R.X[b]-R.X[a],R.Z[b]-R.Z[a])||1;return[(R.X[b]-R.X[a])/l,(R.Z[b]-R.Z[a])/l];},v=d(e,!s);for(let k=R.adjOff[n];k<R.adjOff[n+1];k++){const q=R.adj[k];if(q===e||R.cls[q]>7||R.wid[q]<=R.wid[e])continue;const w=d(q,R.a[q]===n);if(v[0]*w[0]+v[1]*w[1]<-.8)init.fl[e*2+s]=Math.max(init.fl[e*2+s],(R.wid[q]-R.wid[e])/20);}}}
+  raised();
   postMessage({t:'ready'},[]);
 }
 const regions=new Map(); // 16 km files, each holding up to 16 packs
@@ -138,14 +141,26 @@ function fillets(f,W,n){const A=[];let bl=0,bk=12;const x=R.nx[n],z=R.nz[n];if(R
     for(let k=0;k<=N;k++){const q=a0-sweep*k/N,ex=Math.cos(q),ez=Math.sin(q),v=V(cx+ex*r,cz+ez*r,inf,0,0,bl);if(pr>=0)f.t(ap,v,pr);pr=v;
       if(sw){const I=[10,255,0,1],s=r*sweep*k/N,v1=V(cx+ex*r,cz+ez*r,I,12.75,s,1),v2=V(cx+ex*(r-2),cz+ez*(r-2),I,14.75,s,1);if(p1>=0){f.t(p1,v1,p2);f.t(v1,v2,p2);}p1=v1;p2=v2;}}}
 }
-function sides(g,W,e,i,hw){ // embankment / bridge sides + parapet
-  const x0=R.X[i],z0=R.Z[i],x1=R.X[i+1],z1=R.Z[i+1],L=Math.hypot(x1-x0,z1-z0),y0=R.Y[i],y1=R.Y[i+1]; if(L<.05||Math.max(y0,y1)<.12)return; const nx=-(z1-z0)/L,nz=(x1-x0)/L,span=Math.min(y0,y1)>5.9; const c=[158,154,146];
-  for(const s of[-1,1]){const P=(x,z,y,o)=>[x+nx*s*(hw+o)-W.ox,y,z+nz*s*(hw+o)-W.oz],ha=h(x0,z0)+y0,hb=h(x1,z1)+y1; const quad=(a,b,cc,d,col,k)=>{const q=s>0?[a,b,cc,d]:[b,a,d,cc]; g.poly(q,col,[k,0,0,0],0,p=>[p[0],p[2]]);};
-    if(span){quad(P(x0,z0,ha-1,0),P(x1,z1,hb-1,0),P(x1,z1,hb+.05,0),P(x0,z0,ha+.05,0),c,PLAIN);g.poly([P(x0,z0,ha-1,0),P(x1,z1,hb-1,0),P(x1,z1,hb-1,-hw),P(x0,z0,ha-1,-hw)],[120,118,112],[PLAIN,0,0,0],0);g.poly([P(x0,z0,ha-1,-hw),P(x1,z1,hb-1,-hw),P(x1,z1,hb-1,0),P(x0,z0,ha-1,0)],[120,118,112],[PLAIN,0,0,0],0);}
-    else quad(P(x0,z0,h(x0+nx*s*(hw+y0*1.3),z0+nz*s*(hw+y0*1.3))-.1,y0*1.3+.2),P(x1,z1,h(x1+nx*s*(hw+y1*1.3),z1+nz*s*(hw+y1*1.3))-.1,y1*1.3+.2),P(x1,z1,hb+.03,0),P(x0,z0,ha+.03,0),[96,112,66],HEDGE);
-    if(Math.min(y0,y1)>1.6&&R.cls[e]<8){const t=.12;quad(P(x0,z0,ha,t),P(x1,z1,hb,t),P(x1,z1,hb+.85,t),P(x0,z0,ha+.85,t),[176,180,182],PLAIN);const s2=(a,b,cc,d)=>g.poly(s>0?[b,a,d,cc]:[a,b,cc,d],[176,180,182],[PLAIN,0,0,0],0);s2(P(x0,z0,ha,t),P(x1,z1,hb,t),P(x1,z1,hb+.85,t),P(x0,z0,ha+.85,t)); W.col.push(x0+nx*s*(hw+t),z0+nz*s*(hw+t),x1+nx*s*(hw+t),z1+nz*s*(hw+t)); W.colY.push(W.col.length/4-1,ha);}
-  }
-  W.elev.push(x0,z0,h(x0,z0)+y0,x1,z1,h(x1,z1)+y1,hw+.4);
+// Roads near raised roads, in 24 m squares. over(): what lies at (x,z), seen from height y? 2 = a carriageway at about that height, 1 = one further below, 0 = nothing
+const FL=14,RG=24,rk=(a,b)=>a*8192+b;
+function raised(){const G=init.rg=new Map(),each=(i,f)=>{const L=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i]),n=Math.ceil(L/12)||1;let p=-1;for(let q=0;q<=n;q++){const k=rk((R.X[i]+(R.X[i+1]-R.X[i])*q/n+HALF)/RG|0,(R.Z[i]+(R.Z[i+1]-R.Z[i])*q/n+HALF)/RG|0);if(k!==p)f(p=k);}};
+  for(let i=0;i<R.X.length-1;i++)if(Math.max(R.Y[i],R.Y[i+1])>.12)each(i,k=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(!G.has(k+a*8192+b))G.set(k+a*8192+b,[]);});
+  for(let e=0;e<R.ne;e++)if(R.cls[e]<=7)for(let i=R.off[e];i<R.off[e+1]-1;i++)each(i,k=>{const l=G.get(k);if(l)l.push(e,i);});}
+function over(x,z,y){const A=(x+HALF)/RG|0,B=(z+HALF)/RG|0;let o=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=init.rg.get(rk(A+a,B+b));if(l)for(let q=0;q<l.length;q+=2){const e=l[q],i=l[q+1],dx=R.X[i+1]-R.X[i],dz=R.Z[i+1]-R.Z[i],T=((x-R.X[i])*dx+(z-R.Z[i])*dz)/(dx*dx+dz*dz||1e-6),t=Math.max(0,Math.min(1,T));if(T<0&&i===R.off[e]||T>1&&i===R.off[e+1]-2)continue;const px=R.X[i]+dx*t,pz=R.Z[i]+dz*t;if(Math.hypot(x-px,z-pz)>R.wid[e]/20+.05)continue;const d=h(px,pz)+R.Y[i]+(R.Y[i+1]-R.Y[i])*t-y;if(Math.abs(d)<2.2)return 2;if(d<0)o=1;}}return o;}
+function sides(g,W,e,i,hw){ // embankment / bridge sides + parapet, open wherever another road joins
+  const X0=R.X[i],Z0=R.Z[i],X1=R.X[i+1],Z1=R.Z[i+1],len=Math.hypot(X1-X0,Z1-Z0),Y0=R.Y[i],Y1=R.Y[i+1]; if(len<.05||Math.max(Y0,Y1)<.12)return; const nx=-(Z1-Z0)/len,nz=(X1-X0)/len,span=Math.min(Y0,Y1)>5.9,H0=h(X0,Z0)+Y0,H1=h(X1,Z1)+Y1,c=[158,154,146],n=Math.ceil(len/1.5)||1;
+  const fa=init.fl[e*2],fb=init.fl[e*2+1],tl=Math.min(FL,R.len[e]),ex=(x,z)=>{const q=R.S[i]+Math.hypot(x-X0,z-Z0);return Math.max(fa*(1-q/tl),fb*(1-(R.len[e]-q)/tl),0);};let wide=0;
+  for(const s of[-1,1]){const P=(x,z,y,o)=>{const w=hw+o+(o>-.01?ex(x,z):0);return[x+nx*s*w-W.ox,y,z+nz*s*w-W.oz];},kind=[];
+    for(let q=0;q<n;q++){let k=0;for(const f of[.02,.5,.98]){const t=(q+f)/n,x=X0+(X1-X0)*t,z=Z0+(Z1-Z0)*t,y=H0+(H1-H0)*t,Y=Y0+(Y1-Y0)*t,w=hw+ex(x,z),v=o=>over(x+nx*s*(w+o),z+nz*s*(w+o),y);if(v(.12)===2){k=2;break;}if(!span&&(v(.3)||v(Y*.5)||v(Y*.9)||v(Y*1.3+.2)))k=1;}kind.push(ex(X0+(X1-X0)*(q+.5)/n,Z0+(Z1-Z0)*(q+.5)/n)>0?k+10*(q+1):k);}
+    for(let q=0;q<n;){const K=kind[q];let r=q;while(r<n&&kind[r]===K)r++;const t0=q/n,t1=r/n,k=K%10;q=r;if(k===2)continue;
+      const x0=X0+(X1-X0)*t0,z0=Z0+(Z1-Z0)*t0,x1=X0+(X1-X0)*t1,z1=Z0+(Z1-Z0)*t1,y0=Y0+(Y1-Y0)*t0,y1=Y0+(Y1-Y0)*t1,ha=H0+(H1-H0)*t0,hb=H0+(H1-H0)*t1;
+      const quad=(a,b,cc,d,col,k)=>{const q=s>0?[a,b,cc,d]:[b,a,d,cc]; g.poly(q,col,[k,0,0,0],0,p=>[p[0],p[2]]);};
+      if(K>9){wide=Math.max(wide,ex(x0,z0),ex(x1,z1));const v=(x,z,y,o)=>[x+nx*s*o-W.ox,y,z+nz*s*o-W.oz],E0=hw+ex(x0,z0)+.1,E1=hw+ex(x1,z1)+.1;g.poly([v(x0,z0,ha+.03,hw-.3),v(x1,z1,hb+.03,hw-.3),v(x1,z1,hb+.03,E1),v(x0,z0,ha+.03,E0)],[92,92,94],[PLAIN,0,0,0],1);} // the shoulder under it
+      if(span){quad(P(x0,z0,ha-1,0),P(x1,z1,hb-1,0),P(x1,z1,hb+.05,0),P(x0,z0,ha+.05,0),c,PLAIN);g.poly([P(x0,z0,ha-1,0),P(x1,z1,hb-1,0),P(x1,z1,hb-1,-hw),P(x0,z0,ha-1,-hw)],[120,118,112],[PLAIN,0,0,0],0);g.poly([P(x0,z0,ha-1,-hw),P(x1,z1,hb-1,-hw),P(x1,z1,hb-1,0),P(x0,z0,ha-1,0)],[120,118,112],[PLAIN,0,0,0],0);}
+      else{const a=k?.14:y0*1.3+.2,b=k?.14:y1*1.3+.2;quad(P(x0,z0,h(x0+nx*s*(hw+ex(x0,z0)+a),z0+nz*s*(hw+ex(x0,z0)+a))-.1,a),P(x1,z1,h(x1+nx*s*(hw+ex(x1,z1)+b),z1+nz*s*(hw+ex(x1,z1)+b))-.1,b),P(x1,z1,hb+.03,0),P(x0,z0,ha+.03,0),k?c:[96,112,66],k?PLAIN:HEDGE);} // a retaining wall where a slope would run onto the road below
+      if(Math.min(Y0,Y1)>1.6&&R.cls[e]<8){const t=.12,o0=hw+t+ex(x0,z0),o1=hw+t+ex(x1,z1);quad(P(x0,z0,ha,t),P(x1,z1,hb,t),P(x1,z1,hb+.85,t),P(x0,z0,ha+.85,t),[176,180,182],PLAIN);const s2=(a,b,cc,d)=>g.poly(s>0?[b,a,d,cc]:[a,b,cc,d],[176,180,182],[PLAIN,0,0,0],0);s2(P(x0,z0,ha,t),P(x1,z1,hb,t),P(x1,z1,hb+.85,t),P(x0,z0,ha+.85,t)); W.col.push(x0+nx*s*o0,z0+nz*s*o0,x1+nx*s*o1,z1+nz*s*o1); W.colY.push(W.col.length/4-1,ha);}
+    }}
+  W.elev.push(X0,Z0,H0,X1,Z1,H1,hw+.4+wide);
 }
 const inPoly=(rs,x,z)=>{let c=false;for(const r of rs)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
 
