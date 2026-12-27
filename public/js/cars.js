@@ -24,6 +24,10 @@ export const CARS=[
  // more cars, by group. Extra fields: art {front,rear,side,top} draws on the body (see paint), extra(add) adds solid parts (see loft),
  // hs/ts side view of head and tail lamps, plate [front y, rear y], plateOut how far the front one stands off, tum how far the roof leans in, flare wheel arch bulge, tw tyre half width, wf share of weight on the front axle, elec, rimColor default wheel colour, snd [idle Hz, top Hz, rumble]
  ...FEATURED,...SPORT,...SUPER,...OTHER];
+// Cornering the tyres give on asphalt at speed v, in m/s2. More than the real cars on purpose, and more again with speed: at life-like grip a fast car
+// needs a 200 m radius at 200 km/h, which steers like a boat. sp.grip stays the car's real grip (garage, braking, traction).
+const CG={Super:[1.35,1.4],Sport:[1.28,1.3],Road:[1.24,1.15],Classic:[1.14,.95],Utility:[1.12,.95],Formula:[1.3,.5]};
+export const cornerG=(sp,v)=>{const k=CG[sp.cls]||CG.Road,q=v*v;return 1.05*sp.grip*(9.81*(k[0]+k[1]*q/(q+700))+(sp.df||0)*q);};
 export const carById=id=>CARS.find(c=>c.id===id)||CARS[0];
 const TW=2048,TH=1024;
 // piecewise curve on the outline (monotone in z, nose -> tail)

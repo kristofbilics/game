@@ -20,7 +20,7 @@ The address is `https://<owner>.github.io/<repository>/`.
 ## What is in it
 
 - Free drive with NPC traffic that obeys working traffic lights and road signs; day, evening, night and morning light.
-- 17 race events all over the map. Choose laps (1 to 30), opponents (0 to 11), easy, medium or hard, traffic and time of day.
+- 17 race events all over the map. Choose laps (1 to 30), opponents (0 to 11), easy, medium or hard, traffic and time of day. During a race railings line the course and close the side streets; in free drive they are gone.
 - Play with friends: up to 8 people in a private room share the map, the traffic and the races, including computer opponents. Friends can bump into each other. The host sets the time of day and the traffic for everyone in the room. It needs a small free room server, see `server/README.md`; with `npm start` it works on your home network straight away.
 - Race creator: open Map, Race creator, and click roads. Drag a checkpoint to move it, right-click to delete it, click the red line to insert one. Courses are saved in the browser and can be shared as a code.
 - Rotating minimap with GPS route and turn instructions. Click the map or search for a street, village or shop to set a destination.
@@ -39,7 +39,10 @@ The address is `https://<owner>.github.io/<repository>/`.
 | L | Lights |
 | T | Time of day |
 | E | Enter the event you are parked on |
-| Esc | Pause |
+| F | Full screen |
+| Esc or P | Pause |
+
+Phones and tablets get buttons on the screen. On an iPhone, Share, Add to Home Screen opens the game without browser bars.
 
 Gamepads work: triggers, left stick, A handbrake, Y camera, B back to road, View map, Menu pause.
 

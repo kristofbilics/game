@@ -1,16 +1,44 @@
-// Handling bench on a flat pad: node tools/handling.mjs [car ids]. Keyboard-style (full on / full off) inputs.
-import {Vehicle} from '../public/js/physics.js';import {CARS} from '../public/js/cars.js';
-const W={G:{wid:[100],flags:[4],cls:[3]},h:()=>0,ground:()=>0,colliders:(x,z,o)=>{o.length=0;},cls:()=>0,nearestRoad:()=>({d:0,e:0})},dt=1/120,pick=process.argv.slice(2);
-const K=(t=0,b=0,s=0,h=false)=>({throttle:t,brake:b,steer:s,hand:h,analog:false}),beta=v=>{const s=Math.sin(v.yaw),c=Math.cos(v.yaw);return Math.abs(Math.atan2(v.vx*c-v.vz*s,Math.max(1,v.vx*s+v.vz*c)))*57.3;};
+// Handling bench on a flat pad plus a keyboard-only driver on real race courses. Inputs are on/off like keys unless noted.
+// node tools/handling.mjs [car ids]            pad table
+// node tools/handling.mjs lap [event:car ...]  keyboard bot laps (PACE=.8 share of the car's grip it uses, LAT=g fixes the same cornering speed for every version)
+// node tools/handling.mjs dt [car ids]         same manoeuvre at 30, 60, 120, 144 frames a second
+// ROOT=/path/to/another/public runs an older copy of the game code for before/after tables.
+import {pathToFileURL} from 'url';import {readFileSync} from 'fs';
+const R=process.env.ROOT?pathToFileURL(process.env.ROOT+'/').href:new URL('../public/',import.meta.url).href,imp=f=>import(new URL('js/'+f,R).href);
+const {Vehicle}=await imp('physics.js'),{CARS,...C}=await imp('cars.js');
+const W={G:{wid:[100],flags:[4],cls:[3]},h:()=>0,ground:()=>0,colliders:(x,z,o)=>{o.length=0;},cls:()=>0,nearestRoad:()=>({d:0,e:0})},dt=1/120,arg=process.argv.slice(2),mode=['lap','dt'].includes(arg[0])?arg.shift():'pad',D=57.2958;
+const K=(t=0,b=0,s=0,h=false)=>({throttle:t,brake:b,steer:s,hand:h,analog:false}),f1=x=>x.toFixed(1),f2=x=>x.toFixed(2);
+const beta=v=>{const s=Math.sin(v.yaw),c=Math.cos(v.yaw);return Math.abs(Math.atan2(v.vx*c-v.vz*s,Math.max(1,v.vx*s+v.vz*c)))*D;};
 const go=(sp,kmh)=>{const v=new Vehicle(W,sp);v.vz=kmh/3.6;v.gear=v.gears;for(let i=0;i<30;i++)v.step(dt,K(.3),[]);v.vz=kmh/3.6;return v;};
-for(const sp of CARS){if(pick.length&&!pick.includes(sp.id))continue;const V0=Math.min(90,sp.top*.8);
-  let v=new Vehicle(W,sp),t=0;while(v.speed<27.78&&t<60){v.step(dt,K(1),[]);t+=dt;}const acc=t<60?t.toFixed(1)+'s':'-';
+// the chase camera's heading, as main.js does it (older copies: their formula)
+const cam=(v,cy,h)=>{if(v.chase)return v.chase(cy,h);const vd=Math.atan2(v.vx,v.vz),wr=a=>Math.atan2(Math.sin(a),Math.cos(a)),yd=v.yaw+Math.max(-.5,Math.min(.5,wr(vd-v.yaw)))*.4;return cy+wr(yd-cy)*Math.min(1,h*(7.5+v.speed*.06));};
+if(mode==='pad')for(const sp of CARS){if(arg.length&&!arg.includes(sp.id))continue;const V0=Math.min(90,sp.top*.8);
+  let v=new Vehicle(W,sp),t=0;while(v.speed<27.78&&t<60){v.step(dt,K(1),[]);t+=dt;}const acc=t<60?f1(t)+'s':'-';v=new Vehicle(W,sp);v.vz=sp.top/3.6*.8;v.gear=v.gears;for(let i=0;i<120*90;i++)v.step(dt,K(1),[]);const top=(v.speed*3.6).toFixed(0);
   v=go(sp,Math.min(100,sp.top*.9));let z=v.z;while(v.speed>.5)v.step(dt,K(0,1),[]);const stop=(v.z-z).toFixed(0);
-  // steady cornering: hold speed, full steer
-  v=go(sp,V0);let lat=0,n=0,yr=[],mb=0;for(let i=0;i<360;i++){v.step(dt,K(v.speed<V0/3.6?.8:0,0,1),[]);yr.push(v.w_);if(i>200){lat+=Math.abs(v.w_*v.speed);n++;}mb=Math.max(mb,beta(v));}
-  const pk=Math.max(...yr.slice(0,120)),rise=yr.findIndex(y=>y>.9*pk)*dt,over=Math.max(...yr.slice(0,150))/(yr.slice(150,200).reduce((a,b)=>a+b)/50);
-  // straighten: time until yaw stops
-  let set=0;for(;set<3&&Math.abs(v.w_)>.03;set+=dt)v.step(dt,K(.3),[]);
-  const br=(b,th,sec=1.6)=>{const v=go(sp,V0);let m=0;for(let i=0;i<60;i++)v.step(dt,K(.3,0,1),[]);const y0=v.yaw;for(let i=0;i<sec*120&&v.speed>4;i++){v.step(dt,K(th,b,1),[]);m=Math.max(m,beta(v));}return`${m.toFixed(0)}°/${((v.yaw-y0)*57.3).toFixed(0)}°`;};
-  const hb=()=>{const v=go(sp,Math.min(70,V0));let m=0,t=0;for(let i=0;i<110;i++){v.step(dt,K(0,0,1,true),[]);m=Math.max(m,beta(v));}while(beta(v)>5&&t<4){v.step(dt,K(.4),[]);t+=dt;}return`${m.toFixed(0)}° caught ${t.toFixed(1)}s`;};
-  console.log(sp.id.padEnd(8),`0-100 ${acc.padStart(5)} stop ${stop.padStart(3)}m | corner ${(lat/n/9.81).toFixed(2)}g (grip ${sp.grip}) slide ${mb.toFixed(0)}° yaw rise ${rise.toFixed(2)}s overshoot ${over.toFixed(2)} settle ${set.toFixed(2)}s | slide/turned: brake+turn ${br(1,0)} half ${br(.5,0)} lift ${br(0,0)} power ${br(0,1)} | handbrake ${hb()}`);}
+  const o=[];for(const kmh of[40,80,130,200,280]){if(kmh>sp.top*.93)continue;const v=go(sp,kmh),V=kmh/3.6;let y=[],vd=[],mb=0,cy=v.yaw,cl=0,vl=0;for(let i=0;i<300;i++){v.step(dt,K(v.speed<V?.8:0,0,1),[]);cy=cam(v,cy,dt);y.push(v.w_);const lag=Math.abs(v.yaw-cy)*D;cl=Math.max(cl,lag);mb=Math.max(mb,beta(v));}
+    const w=y.slice(240).reduce((a,b)=>a+b)/60,r=v.speed/w,t9=y.findIndex(q=>q>.9*w)*dt,ov=Math.max(...y)/w;let st=0;for(;st<3&&Math.abs(v.w_)>.08*w;st+=dt)v.step(dt,K(.3),[]);
+    // course (direction of travel) settled after release
+    const g=go(sp,kmh);let c9=0;{const a=[];let p=Math.atan2(g.vx,g.vz);for(let i=0;i<200;i++){g.step(dt,K(g.speed<V?.8:0,0,1),[]);const q=Math.atan2(g.vx,g.vz);let d=q-p;if(d<-3)d+=6.2832;if(d>3)d-=6.2832;a.push(d/dt);p=q;}c9=a.findIndex(q=>q>.9*w)*dt;}
+    const ta=go(sp,kmh);const y0=ta.yaw;for(let i=0;i<60;i++)ta.step(dt,K(.3,0,i<8?1:0),[]);
+    // lane change 2.5 m: full left then full right, best switch time, back to straight
+    let lc='-';if(kmh===130||kmh===200){let b=9;for(let on=4;on<90;on+=2){const q=go(sp,kmh);let T=0,x=0;const st=(n,s)=>{for(let i=0;i<n;i++){q.step(dt,K(.3,0,s),[]);T+=dt;}};st(on,1);let n=0;while(q.yaw>.004&&n++<150)st(1,-1);x=q.x;let m=0;while((Math.abs(q.w_)>.03||beta(q)>.3)&&m++<120)st(1,0);if(q.x>=2.5){b=T;break;}}lc=f2(b)+'s';}
+    o.push(`   ${String(kmh).padStart(3)}: R ${r.toFixed(0).padStart(3)}m ${(w*D).toFixed(0).padStart(3)}°/s ${f2(w*v.speed/9.81)}g | yaw90 ${f2(t9)}s path90 ${f2(c9)}s over ${f2(ov)} stop ${f2(st)}s slide ${f1(mb)}° | cam lag ${cl.toFixed(0)}° | 67ms tap ${f2((ta.yaw-y0)*D)}° | lane ${lc}`);}
+  const br=(b,th,sec=1.6)=>{const v=go(sp,V0);let m=0;for(let i=0;i<60;i++)v.step(dt,K(.3,0,1),[]);const y0=v.yaw;for(let i=0;i<sec*120&&v.speed>4;i++){v.step(dt,K(th,b,1),[]);m=Math.max(m,beta(v));}return`${m.toFixed(0)}°/${((v.yaw-y0)*D).toFixed(0)}°`;};
+  const hb=()=>{const v=go(sp,Math.min(70,V0));let m=0,t=0;for(let i=0;i<110;i++){v.step(dt,K(0,0,1,true),[]);m=Math.max(m,beta(v));}while(beta(v)>5&&t<4){v.step(dt,K(.4),[]);t+=dt;}return`${m.toFixed(0)}° caught ${f1(t)}s`;};
+  // town corner: approach at 50, brake to the pace, 90 degrees left with on/off keys from an 8 m line; widest point against a 9 m radius arc
+  const town=kmh=>{const v=go(sp,kmh),V=kmh/3.6,Rr=9;v.x=0;v.z=-12;v.yaw=0;v.vx=0;v.vz=V;let key=0,w=0,T=0;const Q=[];for(let i=0;i<=40;i++)Q.push([0,-30+i*30/40]);for(let i=1;i<=30;i++){const a=i/30*Math.PI/2;Q.push([Rr-Rr*Math.cos(a),Rr*Math.sin(a)]);}for(let i=1;i<=60;i++)Q.push([Rr+i,Rr]);
+    for(;T<6&&v.x<45;T+=dt){let bi=0,bd=1e9;for(let i=0;i<Q.length;i++){const d=(Q[i][0]-v.x)**2+(Q[i][1]-v.z)**2;if(d<bd){bd=d;bi=i;}}w=Math.max(w,Math.sqrt(bd));const L=3+v.speed*.3;let j=bi;while(j<Q.length-1&&Math.hypot(Q[j][0]-v.x,Q[j][1]-v.z)<L)j++;const a=Math.atan2(Q[j][0]-v.x,Q[j][1]-v.z)-v.yaw,want=2*Math.sin(a)/L*v.speed,wm=.12;key=want-v.w_>wm?1:want-v.w_<-wm?-1:0;v.step(dt,K(v.speed<V?.5:0,0,key),[]);}return`${f1(w)}m/${f1(T)}s`;};
+  console.log(`${sp.id} (${sp.cls} grip ${sp.grip}) 0-100 ${acc} top ${top} stop ${stop}m | slide/turned: brake+turn ${br(1,0)} half ${br(.5,0)} lift ${br(0,0)} power ${br(0,1)} | handbrake ${hb()} | town corner off line 35: ${town(35)} 45: ${town(45)} 55: ${town(55)}\n${o.join('\n')}`);}
+if(mode==='dt')for(const sp of CARS){if(!(arg.length?arg:['cruze','f458','f3','beetle']).includes(sp.id))continue;for(const kmh of[50,130,200]){if(kmh>sp.top*.9)continue;const o=[];for(const raw of[0,1])for(const fps of[30,60,120,144]){const v=go(sp,kmh),h=1/fps,n=raw?1:Math.max(1,Math.ceil(h*120-1e-9));let T=0,mb=0;for(let q=0;q<3*fps;q++){T=q/fps+1e-9;const s=T<1?1:T<1.5?-1:0,c=K(T<2?.3:0,T>=2.2?1:0,s);for(let i=0;i<n;i++)v.step(h/n,c,[]);mb=Math.max(mb,beta(v));}o.push(`${raw?'raw':''}${fps}: ${(v.yaw*D).toFixed(1)}° ${f1(v.x)},${f1(v.z)} v${f1(v.speed)} sl${mb.toFixed(0)}`);}console.log(sp.id,kmh,o.join(' | '));}}
+if(mode==='lap'){const {world}=await import('./build_races.mjs'),{Nav,pathAt,pathProject}=await imp('nav.js'),w=world(),n=new Nav(w),E=JSON.parse(readFileSync(new URL('data/races.json',R)));w.colliders=(x,z,o=[])=>{o.length=0;return o;};w.cls=()=>0;w.ground=(x,z)=>w.h(x,z);w.fill=null;
+  const PACE=+process.env.PACE||.8,LAT=+process.env.LAT||0;
+  for(const a of arg.length?arg:['belvaros:cruze','gp:f3','m86:f458','ring:m3']){const[id,car]=a.split(':'),p=n.racePath(E.find(e=>e.id===id).pts,true),sp=CARS.find(c=>c.id===car),m=p.m,A=v=>LAT?LAT*9.81:PACE*(C.cornerG?C.cornerG(sp,v):9.81*1.05*sp.grip+(sp.df||0)*v*v*1.05*sp.grip),S=new Float32Array(m),k=new Float32Array(m);
+    let bump=0,tch=0;if(process.env.RAILS){const {Rails}=await imp('rails.js'),R=new Rails(w,p);w.colliders=(x,z,o=[])=>{o.length=0;return R.colliders(x,z,o);};} // RAILS=1: between the race railings
+    // speed plan from the course's bends over 12 m
+    for(let i=0;i<m;i++){const q=i*p.step,x=pathAt(p,q-7),y=pathAt(p,q+7),d=Math.atan2(x.dz*y.dx-x.dx*y.dz,x.dx*y.dx+x.dz*y.dz);k[i]=Math.abs(d)/14;let v=20;for(let j=0;j<12;j++)v=(v+Math.sqrt(A(v)/Math.max(1e-4,k[i])))/2;S[i]=Math.min(sp.top/3.6,v);}const br=9.81*sp.grip*.75;for(let q=2*m-1;q>=0;q--){const i=q%m;S[i]=Math.min(S[i],Math.sqrt(S[(i+1)%m]**2+2*br*p.step));}
+    const v=new Vehicle(w,sp),s0=pathAt(p,0);v.reset(s0.x,s0.z,Math.atan2(s0.dx,s0.dz));let s=0,T=0,off=0,N=0,dev=0,mx=0,key=0,hold=0,sw=0,buf=[],lost=0,fly=0;const lim=Math.min(900,p.len/6);
+    while(s<p.len&&T<lim){const pr=pathProject(p,v.x,v.z,s,16);s=Math.max(s-5,pr.s);const h=pathAt(p,s),la=(v.z-h.z)*h.dx-(v.x-h.x)*h.dz,o=Math.max(la-p.hi[h.i],-la-p.lo[h.i]);N++;if(o>.6)off++;dev+=la*la;mx=Math.max(mx,o);if(pr.d>25){const b=pathAt(p,s);v.reset(b.x,b.z,Math.atan2(b.dx,b.dz));lost++;}
+      const L=4+v.speed*.42,t=pathAt(p,s+L),aa=Math.atan2(t.x-v.x,t.z-v.z)-v.yaw,want=2*Math.sin(aa)/Math.max(3,Math.hypot(t.x-v.x,t.z-v.z))*v.speed;buf.push([want,v.w_]);const[ww,yw]=buf.length>6?buf.shift():buf[0]; // sees everything a tenth of a second late, like a person
+      const wm=Math.max(.05,9.81*sp.grip/Math.max(8,v.speed)*.3),e=ww-yw*.5-v.w_*.5;let nk=key;hold-=1/60;if(hold<=0){nk=key?(e*key>wm*.15?key:0):e>wm?1:e<-wm?-1:0;if(nk!==key){key=nk;hold=.05;sw++;}}
+      const V=S[pathAt(p,s+v.speed*.12).i],c=K(v.speed<V-.5?1:0,v.speed>V+1?1:0,key);for(let i=0;i<2;i++)v.step(1/120,c,[]);if(v.hit){tch++;bump=Math.max(bump,v.hit);v.hit=0;}if(v.air>.05)fly++;T+=1/60;}
+    console.log(`${id}:${car}`.padEnd(16),s>=p.len?`lap ${f1(T)}s`:`not finished (${(s/p.len*100).toFixed(0)}%)`,`avg ${(s/T*3.6).toFixed(0)}km/h | off asphalt ${(off/N*100).toFixed(1)}% worst ${f1(mx)}m | rms from line ${f2(Math.sqrt(dev/N))}m | airborne ${(fly/N*100).toFixed(1)}% | keys ${(sw/T).toFixed(1)}/s lost ${lost}${process.env.RAILS?` | railing knocks ${tch}, hardest ${(bump*3.6).toFixed(0)} km/h`:''}`);}}

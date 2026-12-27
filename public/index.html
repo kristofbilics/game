@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Savaria Drive</title>
 <meta name="claude:search" content="Open-world 3D driving game in the browser, set in Szombathely, Hungary and every town within 30 km. Drive freely with traffic, use the minimap and GPS, enter street races, draw your own race courses on the map, and customise road cars and Formula cars. Looks like a realistic driving simulator with green road-sign menus.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c5a40"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Savaria Drive">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="style.css"></head>
 <body>
 <canvas id="gl"></canvas>
@@ -11,7 +13,11 @@
   <div id="speedo"><canvas id="gauge" width="320" height="200"></canvas></div>
   <div id="race" hidden><div><small>Position</small><b id="rpos"></b></div><div><small>Lap</small><b id="rlap"></b></div><div><small>Time</small><b id="rtime"></b></div><div><small>Best lap</small><b id="rbest"></b></div></div>
   <div id="room"></div><div id="msg"></div><div id="count"></div><div id="hint"></div><div id="fps"></div>
-  <div id="touch" hidden><button data-k="ArrowLeft" aria-label="Steer left">◀</button><button data-k="ArrowRight" aria-label="Steer right">▶</button><i></i><button data-k="ArrowDown">Brake</button><button data-k="ArrowUp">Gas</button><button id="tmap">Map</button><button id="tmenu">Menu</button></div>
+  <div id="touch">
+    <button data-k="ArrowLeft" data-g="s" aria-label="Steer left">◀</button><button data-k="ArrowRight" data-g="s" aria-label="Steer right">▶</button><i></i><button data-k="Space" id="thand" aria-label="Handbrake"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M10.4 15.5v-7h2.2a2 2 0 0 1 0 4h-2.2M4 5.5a11 11 0 0 0 0 13M20 5.5a11 11 0 0 1 0 13"/></svg></button><button data-k="ArrowDown" data-g="p">Brake</button><button data-k="ArrowUp" data-g="p">Gas</button>
+    <div id="tbar"><button data-c="Escape" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button data-c="KeyM" aria-label="Map"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button><button data-c="KeyC" aria-label="Change camera"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg></button><button data-c="KeyR" aria-label="Back to the road"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.4-5.3M4 4l3 3-3.6 2"/></svg></button><button data-full data-icon aria-label="Full screen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg></button></div>
+    <button data-c="KeyE" id="tenter" hidden></button>
+  </div>
 </div>
 <main id="ui"></main>
 <div id="load"><div><div class="plate"><i>H</i><h1>Szombathely</h1></div><p id="loadt">Loading the map of Vas county</p><progress id="loadp" max="100" value="0"></progress></div></div>
