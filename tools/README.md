@@ -17,6 +17,6 @@ House colours and heights come from street photos and are kept in `photo_houses.
 Python needs numpy, pandas, pyproj, shapely, pyarrow, pillow and rasterio-style readers; see the imports at the top of each script.
 
 Checks: `node handling.mjs` benches every car (cornering, braking in a turn, handbrake); `node simtraffic.mjs` measures whether traffic stays on asphalt and obeys signals; `node simoff.mjs` does the same for race opponents; `node simrace.mjs [event ids]` races the AI round every event without graphics; `node startcheck.mjs` shows how straight and wide every starting grid is; `node simpass.mjs` tests overtaking a slow or parked player; `node simcontact.mjs` rams race cars between walls; `node shot.mjs out.png "<js>"` takes an in-game screenshot with Playwright; `node smoke.mjs` plays through the menus and finishes a race. `node roadcheck.mjs` lists buildings, fences and masts that stand on a carriageway; `node groundcheck.mjs` measures where the terrain rises above the asphalt.
-`node smokenet.mjs` drives and races with three browsers in one room; `node bumpnet.mjs 45` crashes two friends' cars into each other over a connection with 45 ms delay each way.
+`node smokenet.mjs` drives and races with three browsers in one room; `node roomset.mjs` checks that everyone in a room has the same time of day, traffic and race conditions; `node bumpnet.mjs 45` crashes two friends' cars into each other over a connection with 45 ms delay each way.
 
 Coordinates are metres east (x) and south (z) of 47.2307 N, 16.6218 E.
