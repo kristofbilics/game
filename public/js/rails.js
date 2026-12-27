@@ -9,13 +9,15 @@ export class Rails{
     const slope=(o,f,k)=>{for(let q=0;q<2;q++){for(let i=0;i<m;i++)o[i]=f(o[i],o[gi(i-1)]+k);for(let i=m-1;i>=0;i--)o[i]=f(o[i],o[gi(i+1)]+k);}return o;},wide=slope(half,Math.min,1.2);
     this.off=[p.lo,p.hi].map(L=>{const need=slope(L.map(v=>v+.75),Math.max,-.8);return need.map((v,i)=>p.Q[i][2]>.3?Math.max(wide[i],v)+.35:Math.max(3.2,Math.max(wide[i],v)+1));});
     this.at=new Map();for(let i=0;i<m;i++){const k=key(p.Q[i][0],p.Q[i][1]);this.at.has(k)?this.at.get(k).push(i):this.at.set(k,[i]);}
+    // where the course turns round on the spot there is no railing: cars need the room
+    const turn=new Uint8Array(m),N=Math.ceil(30/p.step);for(let i=0;i<m;i++){const a=p.dirs[i],b=p.dirs[gi(i+3)];if(a[0]*b[0]+a[1]*b[1]<-.7)for(let q=-N;q<=N+3;q++)turn[gi(i+q)]=1;}
     const S=this.seg=[],mids=new Map();for(const sd of[0,1]){let last=null,first=null;const g=sd?1:-1,join=(a,b)=>{const L=Math.hypot(b.x-a.x,b.z-a.z);if(L<.4||L>24||Math.abs(a.l-b.l)>1.5)return;const n=Math.ceil(L);for(let q=1;q<n;q++)if(this.inside(a.x+(b.x-a.x)*q/n,a.z+(b.z-a.z)*q/n,-.35,a.l))return;
         const x=(a.x+b.x)/2,z=(a.z+b.z)/2,k=key(x,z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const o of mids.get(key(x+i*C,z+j*C))||[])if(Math.hypot(o.x-x,o.z-z)<1.6&&(o.sd!==sd||Math.abs(o.i-a.i)>4&&Math.abs(o.i-a.i)<m-4))return; // the course uses this road twice
         const M={x,z,sd,i:a.i};mids.has(k)?mids.get(k).push(M):mids.set(k,[M]);
         const l=(a.l+b.l)/2,y0=w.h(a.x,a.z)+a.l,y1=w.h(b.x,b.z)+b.l;let sum=0;for(let q=-5;q<=5;q++)sum+=p.curv[gi(a.i+q)]*p.step;const r=l<.3&&w.nearestRoad(x,z,12,e=>!E.has(e)&&G.cls[e]<=7&&!(G.flags[e]&16)),gate=!!r&&r.d<G.wid[r.e]/20+1;
         S.push({x0:a.x,z0:a.z,x1:b.x,z1:b.z,y:(y0+y1)/2,y0,y1,rail:1,gate,i:a.i,sd,hot:(sd?-1:1)*sum>.5});};
-      for(let i=0;i<m;i++){const q=p.Q[i],d=p.dirs[i],o=this.off[sd][i]*g,P={x:q[0]-d[1]*o,z:q[1]+d[0]*o,l:q[2],i};if(q[2]>1.55||this.inside(P.x,P.z,-.15,P.l))continue;first||=P;if(last)join(last,P);last=P;}
-      if(p.loop&&first&&last!==first)join(last,first);}
+      for(let i=0;i<m;i++){const q=p.Q[i],d=p.dirs[i],o=this.off[sd][i]*g,P={x:q[0]-d[1]*o,z:q[1]+d[0]*o,l:q[2],i};if(turn[i]){last=null;continue;}if(q[2]>1.55||this.inside(P.x,P.z,-.15,P.l))continue;first||=P;if(last)join(last,P);last=P;}
+      if(p.loop&&first&&last&&last!==first)join(last,first);}
     const B=this.B=new Map();for(const s of S){const n=Math.ceil(Math.hypot(s.x1-s.x0,s.z1-s.z0)/8);for(let q=0;q<=n;q++){const k=key(s.x0+(s.x1-s.x0)*q/n,s.z0+(s.z1-s.z0)*q/n),l=B.get(k);if(!l)B.set(k,[s]);else if(l[l.length-1]!==s)l.push(s);}}}
   // is this point on the course, or within pad metres of its edge?
   inside(x,z,pad=0,lift){const p=this.p,m=p.m,[A,B]=this.off,tri=(a,b,c,d,e,f)=>{const u=(c-a)*(z-b)-(d-b)*(x-a),v=(e-c)*(z-d)-(f-d)*(x-c),w=(a-e)*(z-f)-(b-f)*(x-e);return(u>=0&&v>=0&&w>=0||u<=0&&v<=0&&w<=0)&&u+v+w!==0;};

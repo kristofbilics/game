@@ -42,4 +42,5 @@ export class Nav{
     return{Q,dirs,curv,kx:curv.map((v,i)=>Math.max(Math.abs(curv[gi(i-1)]),Math.abs(v),Math.abs(curv[gi(i+1)]))),lo:min(lim[0]),hi:min(lim[1]),step:st,len:L,loop,m,edges:used,cps:all.filter((c,i,A)=>!i||c-A[i-1]>20||i===A.length-1),wps:cps};}
 }
 export function pathAt(p,s){let u=s/p.step;const m=p.m;if(p.loop){u=((u%m)+m)%m;}else u=clamp(u,0,m-1.001);const i=Math.floor(u),t=u-i,a=p.Q[i],b=p.Q[p.loop?(i+1)%m:Math.min(m-1,i+1)],d=p.dirs[i];return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,l:a[2]+(b[2]-a[2])*t,dx:d[0],dz:d[1],k:p.curv[i],i};}
-export function pathProject(p,x,z,s,win=60){let bs=s,bd=1e9;for(let q=-win;q<=win;q+=p.step){const a=pathAt(p,s+q),d=(a.x-x)**2+(a.z-z)**2;if(d<bd){bd=d;bs=s+q;}}const a=pathAt(p,bs);bs+=(x-a.x)*a.dx+(z-a.z)*a.dz;return{s:bs,d:Math.sqrt(bd),a};}
+// yaw: which way the car faces, to tell the two directions apart where a course uses the same road twice
+export function pathProject(p,x,z,s,win=60,yaw){const hx=yaw===undefined?0:Math.sin(yaw),hz=yaw===undefined?0:Math.cos(yaw);let bs=s,bd=1e9;for(let q=-win;q<=win;q+=p.step){const a=pathAt(p,s+q),d=(a.x-x)**2+(a.z-z)**2+(a.dx*hx+a.dz*hz<-.3?150:0);if(d<bd){bd=d;bs=s+q;}}const a=pathAt(p,bs);bs+=(x-a.x)*a.dx+(z-a.z)*a.dz;return{s:bs,d:Math.hypot(a.x-x,a.z-z),a};}
