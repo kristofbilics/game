@@ -14,9 +14,9 @@ export class Timing{
 }
 // everyone in the race, first to last: {id,n,c,s,fin,me}
 export function order(g){const R=g.race,L=[{id:'me',n:'You',c:g.cfg(g.carId).color,s:R.s,v:g.v.speed,t:R.t,fin:R.time,me:1}],far=R.own?0:late;
-  R.r.forEach((r,i)=>L.push({id:'r'+i,n:r.name,c:r.col,s:r.s,v:r.v,t:R.t-far,fin:r.done}));for(const p of g.net.racers())L.push({id:'p'+p.pid,n:p.name,c:peerColor(p.pid),s:p.s,v:p.v,t:R.t-late,fin:p.fin,pal:1});
+  R.r.forEach((r,i)=>L.push({id:'r'+i,n:r.name,c:r.col,s:r.s,v:r.v,t:R.t-far,fin:r.done}));for(const p of g.net.racers())L.push({id:'p'+p.pid,n:p.name,c:peerColor(p.pid),s:p.s,v:p.v,t:R.t-late,fin:p.fin,pal:1});for(const q of g.net.gone())L.push({id:'p'+q.id,n:q.name,c:peerColor(q.id),s:0,v:0,t:R.t,fin:q.time||undefined,out:!q.time,gone:1,pal:1});
   // cars from other computers are seen a moment late: compare where they are now
-  for(const l of L)l.now=l.s+(R.t-l.t)*Math.max(0,l.v||0);return L.sort((a,b)=>a.fin&&b.fin?a.fin-b.fin:a.fin?-1:b.fin?1:b.now-a.now);}
+  for(const l of L)l.now=l.s+(R.t-l.t)*Math.max(0,l.v||0);return L.sort((a,b)=>a.out||b.out?(a.out?1:0)-(b.out?1:0):a.fin&&b.fin?a.fin-b.fin:a.fin?-1:b.fin?1:b.now-a.now);}
 export const GAPS=['Gap to you','Gap to leader'];
 const f=x=>x<99.95?x.toFixed(1):`${Math.floor(Math.round(x)/60)}:${String(Math.round(x)%60).padStart(2,'0')}`;
 export class Board{
@@ -27,7 +27,7 @@ export class Board{
     // two cars that swapped places further on: never show the one in front with the smaller lead
     for(let i=ref-1,x=0;i>=0;i--)o[i]=-(x=Math.max(x,d(i,ref)));for(let i=ref+1,x=0;i<L.length;i++)o[i]=x=Math.max(x,d(ref,i));return o;}
   field(){const L=order(this.g),G=this.gaps(L);L.forEach((l,i)=>l.gap=G[i]);return L;}
-  tick(){const R=this.g.race;if(!R||R.state==='load')return;const M=R.timing||=new Timing();for(const l of order(this.g))if(!M.H.get(l.id)?.end){M.mark(l.id,l.s,l.t,l.v||0);if(l.fin)M.H.get(l.id).end=1;}}
+  tick(){const R=this.g.race;if(!R||R.state==='load')return;const M=R.timing||=new Timing();for(const l of order(this.g))if(!l.gone&&!M.H.get(l.id)?.end){M.mark(l.id,l.s,l.t,l.v||0);if(l.fin)M.H.get(l.id).end=1;}}
   room(){const h=innerHeight,small=h<=500||innerWidth<=600;return small?5:clamp(Math.floor((h-330)/this.list.dataset.h),4,14);}
   draw(){const g=this.g,R=g.race,m=g.S.board|0;this.el.hidden=!R||m===2||g.ui.cur==='result';if(this.el.hidden||!R.timing)return;const L=this.field(),run=R.state!=='count',me=L.findIndex(l=>l.me);
     const small=innerHeight<=500||innerWidth<=600,rh=small?23:28;this.list.dataset.h=rh;const n=Math.min(L.length,this.room());
@@ -36,7 +36,7 @@ export class Board{
     this.set(this.head,GAPS[m]);this.list.style.height=n*rh+'px';const seen=new Set();
     show.forEach((i,k)=>{const l=L[i];seen.add(l.id);let r=this.rows.get(l.id);if(!r){r=document.createElement('div');r.append(...['b','i','span','em'].map(t=>document.createElement(t)));this.list.append(r);this.rows.set(l.id,r);}
       const[p,c,nm,d]=r.children,y=`translateY(${k*rh}px)`;if(r.style.transform!==y)r.style.transform=y;const cl=(l.me?'me':l.pal?'pal':'')+(k===1&&i>1?' cut':'');if(r.className!==cl)r.className=cl;this.set(p,i+1);if(c.dataset.c!==l.c){c.dataset.c=l.c;c.style.background=l.c;}this.set(nm,l.n);
-      const x=l.gap;this.set(d,!run?'':m===1&&i===0?'Leader':m===0&&l.me?'':(x<0||x===0&&i<me&&m===0?'−':'+')+f(Math.abs(x)));});
+      const x=l.gap;this.set(d,l.out?'left':!run?'':m===1&&i===0?'Leader':m===0&&l.me?'':(x<0||x===0&&i<me&&m===0?'−':'+')+f(Math.abs(x)));});
     for(const[id,r]of this.rows)if(!seen.has(id)){r.remove();this.rows.delete(id);}}
   set(e,t){t=String(t);if(e.textContent!==t)e.textContent=t;}
 }

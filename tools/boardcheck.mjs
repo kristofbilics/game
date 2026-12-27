@@ -8,4 +8,4 @@ for(const e of ev.filter(e=>(want.length?want:['belvaros','gp','sarvar']).includ
     const G=O.map(([i])=>M.gap(O[0][0],i));for(let j=1;j<G.length;j++)if(G[j]<G[j-1]-.05)neg++;}
   console.log(e.id.padEnd(9),`${k} gaps compared, off by ${(sum/k).toFixed(3)} s on average, ${worst.toFixed(3)} s at most; out of order ${neg}; one car put back 150 m: ${back?'yes':'no'}`);if(worst>.1||neg)bad++;}
 // order: finished cars by time, then the rest by distance; cars of other computers brought up to now
-const g={race:{t:50,s:900,own:true,r:[{name:'a',s:950,v:20},{name:'b',s:1000,v:0,done:48}]},v:{speed:30},carId:'x',cfg:()=>({color:'#fff'}),net:{racers:()=>[{pid:1,name:'c',s:898,v:30,fin:0}]}},o=order(g).map(l=>l.n).join();console.log('order',o);if(o!=='b,a,c,You')bad++;process.exit(bad?1:0);
+const g={race:{t:50,s:900,own:true,r:[{name:'a',s:950,v:20},{name:'b',s:1000,v:0,done:48}]},v:{speed:30},carId:'x',cfg:()=>({color:'#fff'}),net:{gone:()=>[],racers:()=>[{pid:1,name:'c',s:898,v:30,fin:0}]}},o=order(g).map(l=>l.n).join();console.log('order',o);if(o!=='b,a,c,You')bad++;process.exit(bad?1:0);
