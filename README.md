@@ -38,6 +38,7 @@ The address is `https://<owner>.github.io/<repository>/`.
 | B | Look back |
 | L | Lights |
 | T | Time of day |
+| G | Race standings: gap to you, gap to the leader, off |
 | E | Enter the event you are parked on |
 | F | Full screen |
 | Esc or P | Pause |

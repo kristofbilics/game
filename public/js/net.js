@@ -2,7 +2,7 @@
 // Every browser runs its own car and the traffic it created nearby. One browser in a race also runs the computer opponents.
 import * as THREE from '../vendor/three.module.js';
 import {clamp,angDiff,lerp} from './util.js';import {boxes} from './contact.js';import {CARS,carById,CarModel} from './cars.js';import {Agent,Npc,TYPES} from './traffic.js';import {ROOM_SERVER} from './config.js';
-const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',LATE=170,PC=['#1f7fd8','#e0851a','#8e3bd1','#12a08a','#d63384','#7a5a2a','#3c4fc4','#5b8c1a'];
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';export const LATE=170;const PC=['#1f7fd8','#e0851a','#8e3bd1','#12a08a','#d63384','#7a5a2a','#3c4fc4','#5b8c1a'];
 export const newCode=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(n=>ABC[n%ABC.length]).join('');
 export const peerColor=id=>PC[(id-1)%PC.length];
 const num=a=>Array.isArray(a)&&a.every(v=>typeof v==='number'&&Number.isFinite(v)),r2=v=>Math.round(v*100)/100,r1=v=>Math.round(v*10)/10;

@@ -1,0 +1,11 @@
+// Live standings: node tools/boardcheck.mjs [event ...]  Measured gaps against the true crossing times of simulated cars, also with a car put back.
+import {world} from './build_races.mjs';import {readFileSync} from 'fs';import {Nav} from '../public/js/nav.js';import {Racer} from '../public/js/traffic.js';import {CARS} from '../public/js/cars.js';import {Timing,order} from '../public/js/board.js';
+const w=world(),n=new Nav(w),ev=JSON.parse(readFileSync(new URL('../public/data/races.json',import.meta.url))),want=process.argv.slice(2);w.C||=new Uint8Array(8192*8192);w.tiles=new Map();w.colliders=(x,z,o=[])=>{o.length=0;return o;};let bad=0;
+for(const e of ev.filter(e=>(want.length?want:['belvaros','gp','sarvar']).includes(e.id))){const p=n.racePath(e.pts,e.loop!==false),A=[],s0=p.loop?0:Math.min(p.len*.3,40);for(let i=0;i<6;i++){const r=new Racer(CARS[i*3],p,w,'medium',i,null);r.place(s0-3-(i>>1)*9-(i%2)*4,i%2?1.5:-1.5);A.push(r);}
+  const M=new Timing(),log=A.map(()=>[]);let worst=0,sum=0,k=0,back=0,neg=0;for(let t=0,q=0;t<110;t+=1/60,q++){for(const r of A)r.update(1/60,A,true,0);if(q===3000){const r=A[2];r.place(r.s-150,0);back=1;log[2]=log[2].filter(a=>a[0]<r.s);}
+    A.forEach((r,i)=>{M.mark(i,r.s,t,r.v);const L=log[i];while(L.length&&L.at(-1)[0]>=r.s)L.pop();L.push([r.s,t]);});if(q%60||t<8)continue;
+    const O=A.map((r,i)=>[i,r.s]).sort((a,b)=>b[1]-a[1]);for(let j=1;j<O.length;j++){const[a]=O[0],[b,s]=O[j],L=log[a];let x=L.findIndex(c=>c[0]>=s);if(x<1)continue;const u=L[x-1],v=L[x],tr=t-(u[1]+(v[1]-u[1])*(s-u[0])/(v[0]-u[0])),g=M.gap(a,b),d=Math.abs(g-tr);if(d>worst)worst=d;sum+=d;k++;}
+    const G=O.map(([i])=>M.gap(O[0][0],i));for(let j=1;j<G.length;j++)if(G[j]<G[j-1]-.05)neg++;}
+  console.log(e.id.padEnd(9),`${k} gaps compared, off by ${(sum/k).toFixed(3)} s on average, ${worst.toFixed(3)} s at most; out of order ${neg}; one car put back 150 m: ${back?'yes':'no'}`);if(worst>.1||neg)bad++;}
+// order: finished cars by time, then the rest by distance; cars of other computers brought up to now
+const g={race:{t:50,s:900,own:true,r:[{name:'a',s:950,v:20},{name:'b',s:1000,v:0,done:48}]},v:{speed:30},carId:'x',cfg:()=>({color:'#fff'}),net:{racers:()=>[{pid:1,name:'c',s:898,v:30,fin:0}]}},o=order(g).map(l=>l.n).join();console.log('order',o);if(o!=='b,a,c,You')bad++;process.exit(bad?1:0);
