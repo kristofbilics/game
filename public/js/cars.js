@@ -1,5 +1,5 @@
 // Car catalogue + procedural bodies. Forward = +z, metres. Outlines are [z,y] from nose to tail.
-import * as THREE from '../vendor/three.module.js';
+import {ship,LITE} from './device.js';import * as THREE from '../vendor/three.module.js';
 import {clamp,lerp} from './util.js';
 import {U} from './materials.js';
 import {FEATURED} from './cars/featured.js';import {SPORT} from './cars/sport.js';import {SUPER} from './cars/super.js';import {OTHER} from './cars/other.js';
@@ -90,7 +90,7 @@ function paint(sp,P){ // colour map + mask (R paint, G gloss, B light)
       else if(t==='box'){for(const s of[-1,1]){q(s*.5,.62,s*.74,.84,TL,TM,3);q(s*.62,.62,s*.74,.7,'#e8892a','rgb(0,220,60)');}q(-w,.42,w,.52,CR,CM);}
       else{const g=sp.clad?.16:0;for(const p of sym(R,[[.56,.68+g],[.52,.86+g],[.68,1.02+g],[.82,.98+g],[.84,.72+g]]))poly(p,TL,TM,5);line([R(-.52,.6+g),R(.52,.6+g)],3);}
       if(t!=='box'&&t!=='bar'&&t!=='cruze')badge(R,0,.9+(sp.clad?.16:0),sp.name.split(' ')[0].toUpperCase(),20,'#dfe2e4');for(const s of t==='box'?[-1]:[-1,1])q(s*.48,.2,s*.58,.25,'#9a9da0',CM,3);}});
-  const tex=c=>{const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;};const ta=tex(A);ta.colorSpace=THREE.SRGBColorSpace;return[ta,tex(B)];
+  const tex=c=>{const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;};const ta=tex(A);ta.colorSpace=THREE.SRGBColorSpace;return[ship(ta,.5),ship(tex(B),.5)];
 }
 function loft(sp,P,lod){ // structured shell -> non-indexed-per-region quads with smooth normals
   const d=dims(sp),hw=sp.W/2,ra=sp.r+.055,yw=sp.r;let Z=[];const arc=[0];for(let i=1;i<P.length;i++)arc.push(arc[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const n=lod?34:78;for(let i=0;i<=n;i++){const s=arc[arc.length-1]*i/n;let k=1;while(k<arc.length-1&&arc[k]<s)k++;const t=(s-arc[k-1])/(arc[k]-arc[k-1]||1);Z.push([lerp(P[k-1][0],P[k][0],t),lerp(P[k-1][1],P[k][1],t)]);}
@@ -153,7 +153,7 @@ function formulaGeo(sp){const L=[],T=sp.formula,loft=(st,part,seg=16,sq=2.6)=>{c
 const cache=new Map();
 export function carAssets(id,lod=0){const k=id+lod;if(cache.has(k)){const o=cache.get(k);cache.delete(k);cache.set(k,o);return o;}const sp=carById(id);let o;if(sp.formula)o={sp,geo:formulaGeo(sp),tex:null};else{const P=outline(sp),hi=cache.get(id+(lod?0:1));o={sp,geo:loft(sp,P,lod),tex:hi?hi.tex:paint(sp,P)};}o.wf=wheelGeo(sp,0);o.wr=wheelGeo(sp,1);o.wp=wheelPos(sp);cache.set(k,o);return o;}
 // Each car's pictures take about 20 MB. Keep those in use and the last few looked at; `keep` marks the traffic cars, which stay.
-function trim(){const idle=[...cache].filter(([,o])=>!o.n&&!o.keep);for(const[k,o]of idle.slice(0,Math.max(0,idle.length-6))){cache.delete(k);o.geo.dispose();if(o.tex&&![...cache.values()].some(q=>q.tex===o.tex))for(const t of o.tex)t.dispose();}}
+function trim(){const idle=[...cache].filter(([,o])=>!o.n&&!o.keep);for(const[k,o]of idle.slice(0,Math.max(0,idle.length-(LITE?1:6)))){cache.delete(k);o.geo.dispose();if(o.tex&&![...cache.values()].some(q=>q.tex===o.tex))for(const t of o.tex)t.dispose();}}
 export const PLATE_RE=/^[A-Z0-9ÁÉÍÓÖŐÚÜŰ \-]{0,9}$/;
 export function plateCanvas(text,sty='eu',c){c=c||document.createElement('canvas');c.width=512;c.height=112;const g=c.getContext('2d');g.fillStyle='#111';g.fillRect(0,0,512,112);g.fillStyle=sty==='green'?'#8fd15a':'#f6f6f2';g.beginPath();g.roundRect(4,4,504,104,12);g.fill();let x=30;if(sty!=='old'){g.fillStyle='#123f94';g.beginPath();g.roundRect(4,4,50,104,12);g.fill();g.strokeStyle='#f7cf2f';g.fillStyle='#f7cf2f';for(let i=0;i<12;i++){const a=i/12*6.283;g.beginPath();g.arc(29+Math.cos(a)*14,36+Math.sin(a)*14,2.3,0,7);g.fill();}g.fillStyle='#fff';g.font='700 26px Arial';g.textAlign='center';g.fillText('H',29,92);x=62;}g.fillStyle='#0d0d0d';g.textAlign='center';g.textBaseline='middle';g.font='700 88px "Arial Narrow","DIN Condensed",Arial,sans-serif';g.fillText(text,(x+506)/2,62,436);g.textBaseline='alphabetic';return c;}
 export const randPlate=r=>{const L='ABCDEFGHIJKLMNPRSTUVXYZ',q=s=>s[(r()*s.length)|0],D=()=>q('0123456789');return r()<.35?`AA ${q('ABCDEFGHIJ')}${q(L)}-${D()}${D()}${D()}`:q('HIJKLMNPRST')+q(L)+q(L)+'-'+D()+D()+D();};

@@ -1,16 +1,17 @@
 // Builds one 500 m tile at a time: buildings, roads, ground areas, trees, furniture, collision.
-import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,hash,rngFrom,HALF,CN,CS,TILE,PACK,fetchBytes,parseBin} from './util.js';
+import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,clsAt,hash,rngFrom,HALF,CN,CS,TILE,PACK,fetchBytes,parseBin} from './util.js';
 import {tri,hip,clipHalf,obb,offset,area} from './roofs.js';
 let H,h,C,R,segIdx,segOff,packs=new Map(),deg,dirs,towns=[];
 const NT=128;
-const cls=(x,z)=>C[Math.min(CN-1,Math.max(0,(z+HALF)/CS|0))*CN+Math.min(CN-1,Math.max(0,(x+HALF)/CS|0))];
+const cls=(x,z)=>clsAt(C,Math.min(CN-1,Math.max(0,(z+HALF)/CS|0))*CN+Math.min(CN-1,Math.max(0,(x+HALF)/CS|0)));
 const tileOf=(x,z)=>Math.min(NT-1,Math.max(0,(z+HALF)/TILE|0))*NT+Math.min(NT-1,Math.max(0,(x+HALF)/TILE|0));
 
 const ptAt=(e,s)=>{let i=R.off[e];const q=R.off[e+1]-1;while(i<q-1&&R.S[i+1]<s)i++;const l=Math.hypot(R.X[i+1]-R.X[i],R.Z[i+1]-R.Z[i])||1,f=Math.max(0,Math.min(1,(s-R.S[i])/l));return[R.X[i]+(R.X[i+1]-R.X[i])*f,R.Z[i]+(R.Z[i+1]-R.Z[i])*f,(R.X[i+1]-R.X[i])/l,(R.Z[i+1]-R.Z[i])/l,R.Y[i]];};
 let WA,WT;
-async function init({base,cn}){
+async function init({base,lite}){
+  init.packs=lite?6:14;
   let done=0; const pr=n=>{done+=n;postMessage({t:'progress',n:done});};
-  const [sj,hb,cb,rb,pj,wb]=await Promise.all([fetch(base+'data/signs.json').then(r=>r.json()),loadBin(base+'data/height.bin',pr),loadBin(base+'data/class.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json()),loadBin(base+'data/water.bin',pr)]);
+  const [sj,hb,cb,rb,pj,wb]=await Promise.all([fetch(base+'data/signs.json').then(r=>r.json()),loadBin(base+'data/height.bin',pr),loadBin(base+'data/class4.bin',pr),loadBin(base+'data/roads.bin',pr),fetch(base+'data/places.json').then(r=>r.json()),loadBin(base+'data/water.bin',pr)]);
   WA=decodeWater(wb); WT=WA.index(TILE);
   H=decodeHeight(hb); h=heightFn(H); C=cb.c; R=decodeRoads(rb); towns=pj.towns.filter(t=>t[1]<=3); init.tiles=new Set(pj.tiles.map(t=>t.join('_'))); init.base=base;
   const cnt=new Uint32Array(NT*NT+1),each=f=>{for(let e=0;e<R.ne;e++)for(let i=R.off[e];i<R.off[e+1]-1;i++)f(e,i,tileOf((R.X[i]+R.X[i+1])/2,(R.Z[i]+R.Z[i+1])/2));};
@@ -33,7 +34,7 @@ async function region(k,x,z){const g=x+'_'+z;if(!regions.has(g))regions.set(g,fe
 async function pack(px,pz){const k=px+'_'+pz; if(!init.tiles.has(k))return null; if(!packs.has(k)){packs.set(k,(async()=>{const p=await region(k,px>>2,pz>>2); p.ox=p.meta.o[0];p.oz=p.meta.o[1];
     const un=(n,r,X,Z)=>{const out=[];let ri=0,vi=0;for(let i=0;i<n.length;i++){const rs=[];for(let j=0;j<n[i];j++){let x=0,z=0;const g=[];for(let c=0;c<r[ri];c++,vi++){x+=X[vi];z+=Z[vi];g.push([x/10,z/10]);}ri++;rs.push(g);}out.push(rs);}return out;};
     p.B=un(p.bn,p.br,p.bx,p.bz); p.A=un(p.an,p.ar,p.ax,p.az); let q=0; p.F=Array.from(p.fr,n=>{const g=[];for(let i=0;i<n;i++,q++)g.push([p.fx[q]/10,p.fz[q]/10]);return g;});
-    const by=(c,m)=>{const o=Array.from({length:64},()=>[]);c.forEach((v,i)=>o[v].push(i));return o;}; p.cB=by(p.bc);p.cA=by(p.ac);p.cP=by(p.pc);p.cF=by(p.fc);p.sg=Array.from({length:64},()=>[]);for(const s of p.meta.s)p.sg[s[0]].push(s); p.lab=new Map(p.meta.l.map(l=>[l[1],l])); return p;})().catch(e=>{packs.delete(k);throw e;})); if(packs.size>14)packs.delete(packs.keys().next().value);} return packs.get(k);}
+    const by=(c,m)=>{const o=Array.from({length:64},()=>[]);c.forEach((v,i)=>o[v].push(i));return o;}; p.cB=by(p.bc);p.cA=by(p.ac);p.cP=by(p.pc);p.cF=by(p.fc);p.sg=Array.from({length:64},()=>[]);for(const s of p.meta.s)p.sg[s[0]].push(s); p.lab=new Map(p.meta.l.map(l=>[l[1],l])); return p;})().catch(e=>{packs.delete(k);throw e;})); if(packs.size>init.packs)packs.delete(packs.keys().next().value);} return packs.get(k);}
 
 class Geo{constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.i=[];this.d=[];this.ix=[];this.k=0;}
   v(x,y,z,nx,ny,nz,u,v,c,info,d0,d1){this.p.push(x,y,z);this.n.push(nx*127|0,ny*127|0,nz*127|0,0);this.uv.push(u,v);this.c.push(c[0],c[1],c[2],255);this.i.push(info[0],info[1],info[2],info[3]);this.d.push(d0,d1);return this.k++;}

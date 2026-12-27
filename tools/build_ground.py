@@ -34,7 +34,7 @@ for c,_,r in P:
     else: d.polygon(q[0],fill=c)
 C=np.asarray(im); print({i:round(float((C==i).mean()),4) for i in range(13)})
 np.save(SRC+'/cls.npy',C)
-print('class',write(OUT+'/class.bin',dict(c=C.ravel())))
+c4=C.ravel(); print('class',write(OUT+'/class4.bin',dict(c=(c4[0::2]|c4[1::2]<<4).astype(np.uint8)))) # two cells per byte
 # heights: smooth surface-model noise, harder in towns
 u=np.asarray(Image.fromarray(((C==3)|(C==5)).astype(np.float32)).resize((GN,GN),Image.BOX)); u=np.clip(gaussian_filter(u,4)*2.2,0,1)
 f=np.asarray(Image.fromarray((C==2).astype(np.float32)).resize((GN,GN),Image.BOX)); 
@@ -45,4 +45,4 @@ np.save(SRC+'/Hs.npy',q/50+100)
 dd=np.diff(q,axis=1,prepend=0); dd[1:,0]=np.diff(q[:,0]); 
 dd[:,1:]=np.diff(q,axis=1); print('height',write(OUT+'/height.bin',dict(d=dd.ravel().astype(np.int16) if np.abs(dd[:,1:]).max()<32768 else 1/0)))
 im=Image.fromarray(np.clip(255*(sat/255.)**.8,0,255).astype(np.uint8)).resize((4096,4096),Image.LANCZOS)
-im.save(OUT+'/sat.jpg',quality=84,subsampling=2); im.resize((1024,1024),Image.LANCZOS).save(OUT+'/sat_small.jpg',quality=80)
+im.save(OUT+'/sat.jpg',quality=84,subsampling=2); im.resize((2048,2048),Image.LANCZOS).save(OUT+'/sat_2k.jpg',quality=84,subsampling=2) # for phones

@@ -98,7 +98,7 @@ export function terrainMaterial(){const m=new THREE.MeshLambertMaterial(); m.nam
  '#include <map_fragment>':`
  vec2 mu=(vMap+${HALF}.)/${HALF*2}.; float dz=length(vViewPosition); float px=max(length(fwidth(vMap)),.002),nr=1.-smoothstep(.04,.35,px),mr=1.-smoothstep(.4,3.,px);
  vec4 a=texture2D(uNoise,vMap*.0021),b=texture2D(uNoise,vMap*.021),c=texture2D(uNoise,vMap*.19),d=texture2D(uNoise,vMap*1.9);
- vec3 sat=texture2D(uSat,mu).rgb; {float L=dot(sat,vec3(.3,.6,.1)),g=L*1.15/(1.+3.4*L*L*L+1.6*L);sat=mix(vec3(L),sat,1.12)*g/max(L,.004);sat*=vec3(1.,.985,.88);} int k=int(texelFetch(uCls,clamp(ivec2((vMap+(b.rg-.5)*9.+(c.rg-.5)*3.+${HALF}.)/${CS}),ivec2(0),ivec2(${CN-1})),0).r*255.+.5);
+ vec3 sat=texture2D(uSat,mu).rgb; {float L=dot(sat,vec3(.3,.6,.1)),g=L*1.15/(1.+3.4*L*L*L+1.6*L);sat=mix(vec3(L),sat,1.12)*g/max(L,.004);sat*=vec3(1.,.985,.88);} ivec2 kp=clamp(ivec2((vMap+(b.rg-.5)*9.+(c.rg-.5)*3.+${HALF}.)/${CS}),ivec2(0),ivec2(${CN-1})); int k=int(texelFetch(uCls,ivec2(kp.x>>1,kp.y),0).r*255.+.5)>>((kp.x&1)<<2)&15;
  vec3 gr=mix(vec3(.075,.125,.026),vec3(.13,.155,.045),b.r*.7+a.r*.5-.1); vec3 col=sat; float keep=.55; float nearK=1.-smoothstep(250.,1800.,dz);
  if(k==0){col=gr*1.05;keep=.6;} else if(k==1){float ang=floor(a.b*6.)*.52; vec2 rd=vec2(cos(ang),sin(ang)); float rows=.5+.5*sin(dot(vMap,rd)*4.2); col=sat*mix(1.,.82+.36*rows,nr); keep=1.; col*=.9+.2*c.g;} 
  else if(k==2){col=mix(vec3(.05,.065,.02),vec3(.095,.07,.035),c.r);keep=.25;} else if(k==3){col=gr*mix(1.,.9,b.g);keep=.12;} else if(k==5){col=mix(vec3(.17,.16,.135),gr,smoothstep(.42,.6,b.r));keep=.3;}

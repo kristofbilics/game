@@ -1,0 +1,29 @@
+// How much memory does the game hold on a phone? Counts GPU textures and buffers, canvases, and the memory of page and worker, on Chromium dressed as an iPhone. node tools/memcheck.mjs [drive|race|map|garage] (QUALITY=low|medium|high, ROOT=/path/to/public for an older copy)
+import {createRequire} from 'module';import {spawn} from 'child_process';const {chromium,devices}=createRequire(import.meta.url)('playwright'),mode=process.argv[2]||'drive';
+const port=8000+Math.floor(Math.random()*900),sv=spawn('python3',['-m','http.server',String(port),'-d',process.env.ROOT||new URL('../public',import.meta.url).pathname],{stdio:'ignore'});await new Promise(r=>setTimeout(r,900));
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+try{const c=await b.newContext({...devices['iPhone 13 landscape']}),p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.route(/fonts\.g/,r=>r.abort());
+await p.addInitScript(q=>{if(q)localStorage.setItem('szd.settings',JSON.stringify({quality:q}));
+  const M=window.MEM={tex:new Map(),buf:new Map(),rb:new Map(),cv:[],peak:0},P=WebGL2RenderingContext.prototype,W=(n,f)=>{const o=P[n];P[n]=function(...a){const r=o.apply(this,a);try{f(this,a,r);}catch(e){console.log('hook',n,e.message);}return r;};},B={33321:1,33326:4,33325:2,33328:8,32856:4,35907:4,35905:4,33189:2,33190:4,36012:4,35056:4,34842:8,34836:16,6408:4,6407:4,33327:4,35898:4,33323:2};
+  const bpp=f=>B[f]||(M.unk=(M.unk||'')+f+' ',4),bt=new WeakMap(),cur=new Map();let act=0;const cu=(g,t)=>g.getParameter(t===34067?34068:t===3553?32873:t===35866?35869:32874),tg=t=>t>=34069&&t<=34074?34067:t;
+  W('texStorage2D',(g,[t,l,f,w,h])=>{let n=0;for(let i=0;i<l;i++)n+=Math.max(1,w>>i)*Math.max(1,h>>i);M.tex.set(cu(g,t),[n*bpp(f)*(t===34067?6:1),w+'x'+h]);});
+  W('texImage2D',(g,a)=>{if(a[1]!==0||a.length<9)return;M.tex.set(cu(g,tg(a[0])),[a[3]*a[4]*bpp(a[2]),a[3]+'x'+a[4]]);});W('deleteTexture',(g,[t])=>M.tex.delete(t));
+  W('renderbufferStorage',(g,[,f,w,h])=>M.rb.set(g.getParameter(36007),w*h*bpp(f)));W('renderbufferStorageMultisample',(g,[,s,f,w,h])=>M.rb.set(g.getParameter(36007),w*h*bpp(f)*s));W('deleteRenderbuffer',(g,[t])=>M.rb.delete(t));
+  W('bufferData',(g,[t,d])=>M.buf.set(g.getParameter(t===34963?34965:34964),typeof d==='number'?d:d.byteLength));W('deleteBuffer',(g,[t])=>M.buf.delete(t));
+  const ce=document.createElement;document.createElement=function(n,...a){const e=ce.call(this,n,...a);if(n==='canvas')M.cv.push(new WeakRef(e));return e;};
+  M.sum=()=>{const s=m=>[...m.values()].reduce((a,v)=>a+(v[0]??v),0)/1e6;const cv=[...M.cv.map(r=>r.deref()).filter(Boolean),...[...document.querySelectorAll('canvas')].filter(e=>!M.cv.some(r=>r.deref()===e))].map(e=>[e.width*e.height*4/1e6,e.width+'x'+e.height]);const top=(L)=>{const o={};for(const[n,k]of L){(o[k]||=[0,0])[0]+=n;o[k][1]++;}return Object.entries(o).sort((a,b)=>b[1][0]-a[1][0]).slice(0,9).map(([k,v])=>`${k}*${v[1]}=${v[0].toFixed(0)}`).join(' ');};
+    return{tex:s(M.tex),buf:s(M.buf),rb:s(M.rb),canvas:cv.reduce((a,v)=>a+v[0],0),texTop:top([...M.tex.values()].map(v=>[v[0]/1e6,v[1]])),cvTop:top(cv),nTex:M.tex.size,unk:M.unk};};},process.env.QUALITY||'');
+const bc=await b.newBrowserCDPSession(),{readFileSync}=await import('fs'),rss=async()=>{const o={};for(const q of(await bc.send('SystemInfo.getProcessInfo')).processInfo){let n=0;try{n=+readFileSync(`/proc/${q.id}/status`,'utf8').match(/RssAnon:\s+(\d+)/)[1]/1e3;}catch{}o[q.type]=(o[q.type]||0)+n;}return o;};
+const cd=await c.newCDPSession(p);await cd.send('Runtime.enable');await p.goto(`http://localhost:${port}/`);const w=await(p.workers()[0]||p.waitForEvent('worker'));
+const heap=async()=>{await cd.send('HeapProfiler.collectGarbage');const h=await cd.send('Runtime.getHeapUsage');return h;};
+const t0=Date.now(),rep=async n=>{const h=await heap(),m=await p.evaluate(()=>({...MEM.sum(),tiles:window.game?.w?.tiles.size,cars:window.game?.traffic?.list.length}));const rs=await rss();const js=h.usedSize/1e6,ab=(h.backingStorageSize||0)/1e6,T=m.tex+m.buf+m.rb+m.canvas+js+ab;
+  console.log(`${((Date.now()-t0)/1000).toFixed(0).padStart(3)}s ${n.padEnd(14)} textures ${m.tex.toFixed(0)} buffers ${m.buf.toFixed(0)} targets ${m.rb.toFixed(0)} canvases ${m.canvas.toFixed(0)} js ${js.toFixed(0)} arrays ${ab.toFixed(0)} | page+GPU ${T.toFixed(0)} MB, real use with worker: page ${rs.renderer?.toFixed(0)} + graphics ${rs.GPU?.toFixed(0)??rs['gpu-process']?.toFixed(0)} | tiles ${m.tiles} cars ${m.cars}`);return m;};
+await p.waitForSelector('#menu',{timeout:70000});let m=await rep('menu');console.log('   textures',m.texTop,'\n   canvases',m.cvTop,m.unk||'');
+await p.evaluate(()=>{game.testing=1;window.R0=game.r.render;let k=0;game.r.render=function(...a){if(k++%12===0)R0.apply(game.r,a);};game.freeRoam();game.toRoad(-120,120);});
+const go=(x,z)=>p.evaluate(([x,z])=>game.toRoad(x,z),[x,z]),wait=t=>p.waitForTimeout(t);
+if(mode==='race'){await p.evaluate(()=>game.startRace(game.events.find(e=>e.id==='belvaros'),{laps:1,opp:7,diff:'easy',traffic:true,time:'day'}));}
+if(mode==='map')await p.evaluate(()=>{game.ui.show('map');let k=0;setInterval(()=>{const M=game.ui.big;if(!M)return;M.x=Math.sin(k*.7)*9000;M.z=Math.cos(k*.9)*9000;M.s=[.05,.2,.8][k++%3];},700);});
+if(mode==='garage')await p.evaluate(async()=>{game.ui.show('garage');const {CARS}=await import('/js/cars.js');let k=0;setInterval(()=>game.ui.garage?.set(CARS[k++%CARS.length].id,{color:'#c8202b',plate:'A'}),700);});
+for(let i=0;i<5;i++){await wait(6000);if(mode==='drive')await go([-120,700,1500,-800,-1600][i],[120,500,-600,-900,700][i]);m=await rep(mode+' '+i);}
+console.log('   textures',m.texTop,'\n   canvases',m.cvTop,m.unk||'');
+}catch(e){console.log('FAILED',e.message.slice(0,500));process.exitCode=1;}finally{await b.close();sv.kill();}

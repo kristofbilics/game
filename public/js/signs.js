@@ -1,5 +1,5 @@
 // Road signs, working traffic lights and direction boards from data/signs.json (built by tools/build_signs.py).
-import * as THREE from '../vendor/three.module.js';
+import {ship} from './device.js';import * as THREE from '../vendor/three.module.js';
 import {clamp} from './util.js';
 const CELLS=250,key=(x,z)=>Math.floor(x/CELLS)+'_'+Math.floor(z/CELLS);
 // 0 green, 1 yellow, 2 red, 3 red + yellow. phase 0/1: the two directions of a junction, 2: pedestrian lights
@@ -24,7 +24,7 @@ function atlas(){const c=document.createElement('canvas');c.width=COLS*SZ;c.heig
     else if(id==='dng'){poly([[-62,52],[62,52],[0,-58]],R);poly([[-40,39],[40,39],[0,-31]],W);g.fillStyle=K;g.fillRect(-5,-10,10,30);g.beginPath();g.arc(0,29,5.5,0,7);g.fill();}
     else{circ(62,R);circ(49,W);turn(id==='nl'?1:-1);}});
   for(const v of[5,10,15,20,30,40,50,60,70,80,90,100,110,120,130])cell('sp'+v,()=>{circ(62,R);circ(49,W);txt(v,v>99?46:62,K,4);});
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return{t,idx};}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;ship(t);return{t,idx};}
 export class Signs{
   constructor(scene,world,D){this.scene=scene;this.w=world;this.t=0;this.lx=this.lz=1e9;this.g=new Map();this.boards=D.boards.map(b=>({b,o:null}));const put=(x,z,o)=>{const k=key(x,z);let l=this.g.get(k);if(!l)this.g.set(k,l=[]);l.push(o);};
     for(const s of D.signs)put(s[1],s[2],{s});const G=world.G;
@@ -49,6 +49,6 @@ export class Signs{
     for(const q of this.boards){const d=Math.hypot(q.b[0]-x,q.b[1]-z);if(d<420&&!q.o)q.o=this.board(q.b);else if(d>650&&q.o){this.scene.remove(q.o);q.o.geometry.dispose();q.o.material.map.dispose();q.o.material.dispose();q.o=null;}}}
   board([x,z,a,L,mw]){const rh=92,c=document.createElement('canvas');c.width=640;c.height=rh*L.length+16;const g=c.getContext('2d'),bg=mw?'#0f4fa0':'#0b6b43';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle=bg;g.fillRect(7,7,c.width-14,c.height-14);
     L.forEach(([ar,t,ref],i)=>{const y=8+rh*(i+.5),ax=ar==='r'?582:58;g.save();g.translate(ax,y);g.rotate(ar==='l'?-Math.PI/2:ar==='r'?Math.PI/2:0);g.fillStyle='#fff';g.fillRect(-6,-10,12,38);g.beginPath();g.moveTo(0,-32);g.lineTo(23,-4);g.lineTo(-23,-4);g.fill();g.restore();g.fillStyle='#fff';g.textBaseline='middle';g.textAlign=ar==='r'?'right':'left';g.font='700 46px Arial,sans-serif';let w=490;if(ref){g.font='700 34px Arial,sans-serif';const rw=Math.min(150,g.measureText(ref).width+22),rx=ar==='r'?24:616-rw;g.lineWidth=4;g.strokeStyle='#fff';g.strokeRect(rx,y-25,rw,50);g.textAlign='center';g.fillText(ref,rx+rw/2,y+2,rw-12);w-=rw+14;g.textAlign=ar==='r'?'right':'left';g.font='700 46px Arial,sans-serif';}g.fillText(t,ar==='r'?528:112,y+3,w);if(i){g.fillRect(14,8+rh*i-1,c.width-28,3);}});
-    const W=2.9,H=W*c.height/c.width,t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const o=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:this.nt?.5:0}));const y=this.w.h(x,z);o.position.set(x-Math.sin(a)*.08,y+1.75+H/2,z-Math.cos(a)*.08);o.rotation.y=a+Math.PI;
+    const W=2.9,H=W*c.height/c.width,t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;ship(t);const o=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:this.nt?.5:0}));const y=this.w.h(x,z);o.position.set(x-Math.sin(a)*.08,y+1.75+H/2,z-Math.cos(a)*.08);o.rotation.y=a+Math.PI;
     for(const s of[-1,1]){const p=new THREE.Mesh(this.post.geometry,this.post.material);p.scale.set(1.8,1.9+H,1.8);p.position.set(s*W*.36,-(1.85+H/2),-.09);o.add(p);}const bk=new THREE.Mesh(o.geometry,this.post.material);bk.rotation.y=Math.PI;bk.position.z=-.03;o.add(bk);this.scene.add(o);return o;}
 }

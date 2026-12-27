@@ -24,6 +24,7 @@ export function heightFn(H){ return (x,z)=>{ // identical to the terrain triangl
   const i=u|0,j=v|0,a=u-i,b=v-j,k=j*GN+i,h10=H[k+1],h01=H[k+GN];
   if(a+b<1){const h=H[k]; return h+a*(h10-h)+b*(h01-h);} const h=H[k+GN+1]; return h+(1-a)*(h01-h)+(1-b)*(h10-h);
 };}
+export const clsAt=(C,i)=>C[i>>1]>>((i&1)<<2)&15; // land cover, two cells per byte
 export const hash=(a,b=0,c=0)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,2147483647)|0; h=Math.imul(h^h>>>13,1274126177); h^=h>>>16; return (h>>>0)/4294967296;};
 export const rngFrom=s=>{let a=s*4294967296|0; return()=>{a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return((t^t>>>14)>>>0)/4294967296;};};
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;

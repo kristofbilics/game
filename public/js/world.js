@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.js';
-import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,fetchBytes,HALF,CELL,GN,CN,CS,TILE,hash,clamp} from './util.js';
-import * as M from './materials.js';
+import {loadBin,decodeHeight,heightFn,decodeRoads,decodeWater,fetchBytes,clsAt,HALF,CELL,GN,CN,CS,TILE,hash,clamp} from './util.js';
+import * as M from './materials.js';import {LITE,ship,gpu} from './device.js';
 const KEY=(x,z)=>((x+HALF)/25|0)*4096+((z+HALF)/25|0);
 export class World{
   constructor(scene,renderer,q){this.scene=scene;this.r=renderer;this.q=q;this.tiles=new Map();this.pending=0;this.inbox=[];this.lastV=new THREE.Vector3(1e9,0,0);this.parkedDirty=true;}
   async load(base,prog){
     let tot=0;const pr=n=>{tot+=n;prog(tot);}; const w=this.worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'}); let wd=0;
     const ready=new Promise((ok,no)=>{w.onmessage=e=>{const m=e.data;if(m.t==='progress'){prog(tot+m.n);wd=m.n;}else if(m.t==='ready')ok();else if(m.t==='error'){console.error('worker',m.m);no(new Error(m.m));}else if(m.t==='tile')this.inbox.push(m);};w.onerror=e=>no(new Error('worker: '+e.message));});
-    w.postMessage({t:'init',base});
-    const[hb,cb,rb,wb,pl,img]=await Promise.all([loadBin(base+'data/height.bin'),loadBin(base+'data/class.bin'),loadBin(base+'data/roads.bin'),loadBin(base+'data/water.bin'),fetch(base+'data/places.json').then(r=>r.json()),fetchBytes(base+'data/sat.jpg',pr).then(b=>createImageBitmap(new Blob([b],{type:'image/jpeg'})))]);
-    this.H=decodeHeight(hb);this.h=heightFn(this.H);this.C=cb.c;this.G=decodeRoads(rb);this.places=pl; this.water=decodeWater(wb); this.wIx=this.water.index(50); this.satImg=img; this.tileSet=new Set(pl.tiles.map(t=>t.join('_')));
+    w.postMessage({t:'init',base,lite:LITE});
+    const[hb,cb,rb,wb,pl,img]=await Promise.all([loadBin(base+'data/height.bin'),loadBin(base+'data/class4.bin'),loadBin(base+'data/roads.bin'),loadBin(base+'data/water.bin'),fetch(base+'data/places.json').then(r=>r.json()),fetchBytes(base+(LITE?'data/sat_2k.jpg':'data/sat.jpg'),pr).then(b=>createImageBitmap(new Blob([b],{type:'image/jpeg'})))]);
+    this.H=decodeHeight(hb);this.h=heightFn(this.H);this.C=cb.c;this.G=decodeRoads(rb);this.places=pl; this.water=decodeWater(wb); this.wIx=this.water.index(50); this.tileSet=new Set(pl.tiles.map(t=>t.join('_')));
     await ready; this.buildGrid(); this.initTerrain(img); this.initVeg(); this.matB=M.buildingMaterial();this.matF=M.flatMaterial();this.matW=M.waterMaterial();
   }
-  cls(x,z){return this.C[clamp((z+HALF)/CS|0,0,CN-1)*CN+clamp((x+HALF)/CS|0,0,CN-1)];}
+  cls(x,z){return clsAt(this.C,clamp((z+HALF)/CS|0,0,CN-1)*CN+clamp((x+HALF)/CS|0,0,CN-1));}
   // true inside a river or stream channel (lakes and other water areas are land-cover class 6)
   inWater(x,z){const W=this.water;if(!W)return false;const a=Math.floor((x+HALF)/50),b=Math.floor((z+HALF)/50);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)for(const k of this.wIx.get((a+i)+'_'+(b+j))||[]){const dx=W.X[k+1]-W.X[k],dz=W.Z[k+1]-W.Z[k],t=clamp(((x-W.X[k])*dx+(z-W.Z[k])*dz)/(dx*dx+dz*dz||1e-6),0,1);if(Math.hypot(x-W.X[k]-dx*t,z-W.Z[k]-dz*t)<W.W[k])return true;}return false;}
   // nearest-road lookup grid over drivable segments
@@ -22,8 +22,8 @@ export class World{
   roadY(x,z,lift){return this.h(x,z)+lift;}
   initTerrain(img){
     const ht=new THREE.DataTexture(this.H,GN,GN,THREE.RedFormat,THREE.FloatType);ht.needsUpdate=true;M.U.uHgt.value=ht;
-    const ct=new THREE.DataTexture(this.C,CN,CN,THREE.RedFormat);ct.unpackAlignment=1;ct.needsUpdate=true;M.U.uCls.value=ct;
-    const st=new THREE.Texture(img);st.flipY=false;st.colorSpace=THREE.SRGBColorSpace;st.generateMipmaps=true;st.minFilter=THREE.LinearMipmapLinearFilter;st.anisotropy=8;st.needsUpdate=true;M.U.uSat.value=st;M.U.uNoise.value=M.noiseTexture();
+    const ct=new THREE.DataTexture(this.C,CN/2,CN,THREE.RedFormat);ct.unpackAlignment=1;ct.needsUpdate=true;M.U.uCls.value=ct;
+    const st=new THREE.Texture(img);st.flipY=false;st.colorSpace=THREE.SRGBColorSpace;st.generateMipmaps=true;st.minFilter=THREE.LinearMipmapLinearFilter;st.anisotropy=8;ship(st);st.needsUpdate=!LITE;M.U.uSat.value=st;M.U.uNoise.value=M.noiseTexture();
     const g=new THREE.InstancedBufferGeometry(),p=[],ix=[],n=32,N=33;for(let j=0;j<N;j++)for(let i=0;i<N;i++)p.push(i,0,j);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*N+i;ix.push(a,a+N,a+1,a+1,a+N,a+N+1);}
     const edge=(f,flip)=>{const b=p.length/3;for(let i=0;i<N;i++){const[x,z]=f(i);p.push(x,1,z);}for(let i=0;i<n;i++){const[x,z]=f(i),[x2,z2]=f(i+1),a=z*N+x,c=z2*N+x2;flip?ix.push(a,b+i,c,c,b+i,b+i+1):ix.push(a,c,b+i,c,b+i+1,b+i);}};edge(i=>[i,0],0);edge(i=>[i,n],1);edge(i=>[0,i],1);edge(i=>[n,i],0);
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);this.tInst=new THREE.InstancedBufferAttribute(new Float32Array(600*3),3);this.tInst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('ipos',this.tInst);
@@ -50,10 +50,10 @@ export class World{
     this.props={};for(const k in this.kinds){const o=new THREE.InstancedMesh(this.kinds[k],this.propM,+k===6?900:700);o.count=0;o.frustumCulled=false;o.castShadow=+k<=5;this.scene.add(o);this.props[k]=o;}
   }
   // ---- tiles
-  geo(d,ground){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(d.p,3));g.setAttribute('normal',new THREE.BufferAttribute(d.n,4,true));g.setAttribute('uvb',new THREE.BufferAttribute(d.uv,2));g.setAttribute('info',new THREE.BufferAttribute(d.i,4));g.setAttribute('dim',new THREE.BufferAttribute(d.d,2));if(!ground)g.setAttribute('bcol',new THREE.BufferAttribute(d.c,4));g.setIndex(new THREE.BufferAttribute(d.ix,1));g.computeBoundingSphere();g.computeBoundingBox();return g;}
+  geo(d,ground){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(d.p,3));g.setAttribute('normal',new THREE.BufferAttribute(d.n,4,true));g.setAttribute('uvb',new THREE.BufferAttribute(d.uv,2));g.setAttribute('info',new THREE.BufferAttribute(d.i,4));g.setAttribute('dim',new THREE.BufferAttribute(d.d,2));if(!ground)g.setAttribute('bcol',new THREE.BufferAttribute(d.c,4));g.setIndex(new THREE.BufferAttribute(d.ix,1));g.computeBoundingSphere();g.computeBoundingBox();if(LITE){const f=function(){this.array=null;};for(const k in g.attributes)g.attributes[k].onUpload(f);g.index.onUpload(f);}return g;}
   attach(m){const k=m.tx+'_'+m.tz,t=this.tiles.get(k);if(!t||t.ready)return;t.ready=true;if(m.fail)return;t.m=m;t.o=[];const add=(d,mat,cast,ground,ro)=>{if(!d)return;const o=new THREE.Mesh(this.geo(d,ground),mat);o.position.set(m.ox,0,m.oz);o.castShadow=cast;o.receiveShadow=true;o.renderOrder=ro;o.matrixAutoUpdate=false;o.updateMatrix();this.scene.add(o);t.o.push(o);if(cast)t.b=o;return o;};
     add(m.b,this.matB,true,false,0);add(m.f,this.matF,false,true,1);add(m.w,this.matW,false,true,1);
-    if(m.signs.length||m.town.length)this.signs(t,m);
+    if(LITE)m.b=m.f=m.w=null;if(m.signs.length||m.town.length)this.signs(t,m);
     const B=t.bk=new Map(),put=(x,z,v)=>{const q=KEY(x,z);let l=B.get(q);if(!l)B.set(q,l=[]);if(l[l.length-1]!==v)l.push(v);};const cy=new Map();for(let i=0;i<m.colY.length;i+=2)cy.set(m.colY[i],m.colY[i+1]);
     const c=m.col;for(let i=0;i<c.length;i+=4){const s={x0:c[i],z0:c[i+1],x1:c[i+2],z1:c[i+3],y:cy.get(i/4)};const L=Math.hypot(s.x1-s.x0,s.z1-s.z0),n=Math.ceil(L/12)||1;for(let q=0;q<=n;q++)put(s.x0+(s.x1-s.x0)*q/n,s.z0+(s.z1-s.z0)*q/n,s);}
     const T=m.trees;for(let i=0;i<T.length;i+=6)if(T[i+4]!==2)put(T[i],T[i+2],{x:T[i],z:T[i+2],r:.32});const F=m.furn;for(let i=0;i<F.length;i+=5)if(F[i]!==5&&F[i]!==3&&F[i]<9)put(F[i+1],F[i+3],{x:F[i+1],z:F[i+3],r:F[i]===2||F[i]===7?2:F[i]===8?1.2:.16,soft:F[i]===9||F[i]===10||F[i]===4});
@@ -64,7 +64,7 @@ export class World{
     L.forEach((q,i)=>{const X=(i%cols)*cw,Y=(i/cols|0)*chh;let s=q.p,w,h,x,y,z,nx,nz;if(q.town){[x,y,z,nx,nz]=s;w=2.4;h=.62;y+=2.1;g.fillStyle='#f4f4f0';g.fillRect(X,Y,cw,chh);g.strokeStyle='#111';g.lineWidth=5;g.strokeRect(X+4,Y+4,cw-8,chh-8);g.fillStyle='#111';g.font='600 40px Arial,sans-serif';g.fillText(s[5],X+cw/2,Y+chh/2+3,cw-40);}
       else{[x,y,z,nx,nz,w,h]=s;const bg='#'+s[8],v=parseInt(s[8],16),lum=(v>>16)*.3+(v>>8&255)*.59+(v&255)*.11;g.fillStyle=bg;g.fillRect(X,Y,cw,chh);g.fillStyle=lum>140?'#1b1b1b':'#fbfaf4';g.save();g.translate(X+cw/2,Y+chh/2+3);const sx=cw/(w/h*chh);g.scale(sx,1);g.font='700 42px "Segoe UI",Arial,sans-serif';g.fillText(s[7],0,0,(cw-24)/sx);g.restore();}
       const tx=-nz,tz=nx,b=p.length/3,U0=X/c.width,U1=(X+cw)/c.width,V0=1-Y/c.height,V1=1-(Y+chh)/c.height;for(const[a,d]of[[-1,-1],[1,-1],[1,1],[-1,1]]){p.push(x-tx*a*w/2+nx*.03,y+d*h/2,z-tz*a*w/2+nz*.03);nn.push(nx,0,nz);u.push(a<0?U0:U1,d<0?V1:V0);}ix.push(b,b+1,b+2,b,b+2,b+3);});
-    const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(p,3));e.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));e.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));e.setIndex(ix);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;const o=new THREE.Mesh(e,new THREE.MeshLambertMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:this.night?.7:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));o.position.set(m.ox,0,m.oz);o.userData.sign=1;this.scene.add(o);t.o.push(o);}
+    const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(p,3));e.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));e.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));e.setIndex(ix);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;ship(tex,.5);const o=new THREE.Mesh(e,new THREE.MeshLambertMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:this.night?.7:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));o.position.set(m.ox,0,m.oz);o.userData.sign=1;this.scene.add(o);t.o.push(o);}
   drop(k){const t=this.tiles.get(k);for(const o of t.o||[]){this.scene.remove(o);o.geometry.dispose();if(o.userData.sign){o.material.map.dispose();o.material.dispose();}}this.tiles.delete(k);this.parkedDirty=true;}
   setNight(n){this.night=n>.5;for(const t of this.tiles.values())for(const o of t.o||[])if(o.userData.sign)o.material.emissiveIntensity=this.night?.7:0;}
   update(cam,vel){const R=this.q.view,cx=cam.position.x+(vel?vel.x*4:0),cz=cam.position.z+(vel?vel.z*4:0);
